@@ -1,0 +1,226 @@
+{
+  "enabled": true,
+  "katnissPackages": [
+    "com.google.android.katniss",
+    "com.google.android.googlequicksearchbox"
+  ],
+  "settleDelayMs": 650,
+  "cooldownMs": 2200,
+  "commands": [
+    {
+      "name": "Kênh VTV1",
+      "keywords": ["vtv1", "vtv 1", "vê tê vê 1", "mở vtv1", "xem vtv1"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV1",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV2",
+      "keywords": ["vtv2", "vtv 2", "vê tê vê 2", "mở vtv2", "xem vtv2"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV2",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV3",
+      "keywords": ["vtv3", "vtv 3", "vê tê vê 3", "mở vtv3", "xem vtv3"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV3",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV4",
+      "keywords": ["vtv4", "vtv 4", "vê tê vê 4"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV4",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV5",
+      "keywords": ["vtv5", "vtv 5", "vê tê vê 5"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV5",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV7",
+      "keywords": ["vtv7", "vtv 7", "vê tê vê 7"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV7",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV8",
+      "keywords": ["vtv8", "vtv 8", "vê tê vê 8"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV8",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV9",
+      "keywords": ["vtv9", "vtv 9", "vê tê vê 9"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV9",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh VTV Cần Thơ",
+      "keywords": ["vtv cần thơ", "vtv6", "vtv 6"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "VTV Cần Thơ",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh HTV7",
+      "keywords": ["htv7", "htv 7", "hát tê vê 7"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "HTV7",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh HTV9",
+      "keywords": ["htv9", "htv 9", "hát tê vê 9"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "HTV9",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh Vĩnh Long 1 (THVL1)",
+      "keywords": ["thvl1", "thvl 1", "vĩnh long 1", "truyền hình vĩnh long 1"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "THVL1",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh Vĩnh Long 2 (THVL2)",
+      "keywords": ["thvl2", "thvl 2", "vĩnh long 2", "truyền hình vĩnh long 2"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "THVL2",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh ANTV (An Ninh TV)",
+      "keywords": ["antv", "an ninh tv", "an ninh tivi"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "ANTV",
+      "closeKatniss": true
+    },
+    {
+      "name": "Kênh QPVN (Quốc Phòng)",
+      "keywords": ["qpvn", "quốc phòng việt nam"],
+      "matchMode": "contains",
+      "action": "media_search",
+      "packageName": "com.apptv.tvplus",
+      "query": "QPVN",
+      "closeKatniss": true
+    },
+    {
+      "name": "Mở TVPlus (Xem truyền hình)",
+      "keywords": ["mở tivi", "xem tivi", "mở truyền hình", "xem truyền hình", "mở tvplus", "mở tv plus"],
+      "matchMode": "contains",
+      "action": "open_app",
+      "packageName": "com.apptv.tvplus",
+      "closeKatniss": true
+    },
+    {
+      "name": "Mở Youtube TV",
+      "keywords": ["mở youtube", "bật youtube", "mở tizen", "mở youtube tv"],
+      "matchMode": "exact",
+      "action": "open_app",
+      "packageName": "com.google.android.youtube.tv",
+      "closeKatniss": true
+    },
+    {
+      "name": "Mở NTaudio Update",
+      "keywords": ["mở cập nhật", "mở update", "mở kho ứng dụng", "cập nhật ứng dụng"],
+      "matchMode": "contains",
+      "action": "open_app",
+      "packageName": "com.ntaudio.updater",
+      "closeKatniss": true
+    },
+    {
+      "name": "Mở Cài đặt Wi-Fi",
+      "keywords": ["mở cài đặt wifi", "mở wifi", "cài đặt mạng"],
+      "matchMode": "contains",
+      "action": "system",
+      "systemCommand": "wifi_settings",
+      "closeKatniss": true
+    },
+    {
+      "name": "Mở Cài đặt hệ thống",
+      "keywords": ["mở cài đặt hệ thống", "vào cài đặt box"],
+      "matchMode": "contains",
+      "action": "system",
+      "systemCommand": "android_settings",
+      "closeKatniss": true
+    },
+    {
+      "name": "Khởi động lại Box",
+      "keywords": ["khởi động lại box", "khởi động lại đầu thu", "reboot box"],
+      "matchMode": "contains",
+      "action": "system",
+      "systemCommand": "reboot",
+      "closeKatniss": true
+    }
+  ],
+  "channelRule": {
+    "enabled": true,
+    "prefixes": [
+      "mở kênh",
+      "xem kênh",
+      "chuyển kênh",
+      "bật kênh",
+      "kênh"
+    ],
+    "targetPackage": "com.apptv.tvplus",
+    "action": "media_search",
+    "aliases": {
+      "vê tê vê": "vtv",
+      "hát tê vê": "htv",
+      "vĩnh long": "thvl",
+      "hà nội": "hanoi",
+      "đồng tháp": "thdt",
+      "cần thơ": "thtpct",
+      "an giang": "atv",
+      "bình dương": "btv",
+      "long an": "la34",
+      "bến tre": "thbt",
+      "kiên giang": "kgtv",
+      "sóc trăng": "sttv",
+      "cà mau": "ctv",
+      "đà nẵng": "drt",
+      "nghệ an": "ntv",
+      "thanh hóa": "ttv",
+      "hải phòng": "thp",
+      "quảng ninh": "qtv"
+    }
+  }
+}

@@ -28,6 +28,11 @@ import com.ntaudio.updater.model.RemoteAppItem
 import com.ntaudio.updater.receiver.PackageOpResult
 import com.ntaudio.updater.ui.InstalledAppAdapter
 import com.ntaudio.updater.ui.RemoteAppAdapter
+import com.ntaudio.updater.voice.KatnissVoiceService
+import com.ntaudio.updater.voice.VoiceActionExecutor
+import com.ntaudio.updater.voice.VoiceAutoEnabler
+import com.ntaudio.updater.voice.VoiceCommandMatcher
+import com.ntaudio.updater.voice.VoiceConfigRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +84,7 @@ class MainActivity : Activity() {
 
         setupRecyclerViews()
         setupTabsAndButtons()
+        setupVoiceButtons()
         setupUtilityButtons()
         registerPackageListener()
 
@@ -86,6 +92,13 @@ class MainActivity : Activity() {
             ApkDownloader.getApkCacheDir(this@MainActivity).listFiles()
                 ?.filter { it.name.endsWith(".part") }
                 ?.forEach { it.delete() }
+            if (AppConfig.isVoiceBridgeEnabled(this@MainActivity)) {
+                VoiceAutoEnabler.tryEnableSilently(this@MainActivity)
+                try {
+                    VoiceConfigRepository.syncFromGithub(this@MainActivity)
+                } catch (_: Exception) {
+                }
+            }
         }
 
         selectTab(0)
@@ -107,6 +120,8 @@ class MainActivity : Activity() {
         if (activeTab == 1) {
             loadInstalledApps()
         } else if (activeTab == 2) {
+            refreshVoicePanel()
+        } else if (activeTab == 3) {
             refreshToolsPanel()
         }
     }
@@ -182,9 +197,14 @@ class MainActivity : Activity() {
             selectTab(1)
             loadInstalledApps()
         }
-        b.btnTabTools.setOnClickListener {
+        b.btnTabVoice.setOnClickListener {
             cancelAutoCountdown()
             selectTab(2)
+            refreshVoicePanel()
+        }
+        b.btnTabTools.setOnClickListener {
+            cancelAutoCountdown()
+            selectTab(3)
             refreshToolsPanel()
         }
 
@@ -193,6 +213,7 @@ class MainActivity : Activity() {
             when (activeTab) {
                 0 -> loadGithubCatalog(allowAutoStart = false)
                 1 -> loadInstalledApps()
+                2 -> syncVoiceConfigFromGithub()
                 else -> refreshToolsPanel()
             }
             refreshHeaderMetrics()
@@ -218,6 +239,118 @@ class MainActivity : Activity() {
                 if (showSystemApps) "Đang hiện cả app hệ thống" else "Chỉ hiện app người dùng"
             loadInstalledApps()
         }
+    }
+
+    private fun setupVoiceButtons() {
+        b.btnVoiceToggle.setOnClickListener {
+            val next = !AppConfig.isVoiceBridgeEnabled(this)
+            AppConfig.setVoiceBridgeEnabled(this, next)
+            if (next) {
+                uiScope.launch(Dispatchers.IO) {
+                    VoiceAutoEnabler.tryEnableSilently(this@MainActivity)
+                    withContext(Dispatchers.Main) { refreshVoicePanel() }
+                }
+            } else {
+                refreshVoicePanel()
+            }
+            toast(if (next) "Đã BẬT cầu nối giọng nói Katniss" else "Đã TẮT cầu nối giọng nói Katniss")
+        }
+
+        b.btnVoiceEnableService.setOnClickListener {
+            uiScope.launch {
+                val (ok, msg) = withContext(Dispatchers.IO) {
+                    VoiceAutoEnabler.tryEnableSilently(this@MainActivity)
+                }
+                toast(msg)
+                if (!ok) {
+                    VoiceAutoEnabler.openAccessibilitySettings(this@MainActivity)
+                }
+                delay(350L)
+                refreshVoicePanel()
+            }
+        }
+
+        b.btnVoiceSyncGithub.setOnClickListener { syncVoiceConfigFromGithub() }
+
+        b.btnVoiceTestRun.setOnClickListener {
+            val sample = b.etVoiceTestInput.text.toString().trim()
+            if (sample.isEmpty()) {
+                toast("Hãy nhập câu nói thử nghiệm (vd: mở vtv1 hoặc mở tivi)")
+                return@setOnClickListener
+            }
+            val cfg = VoiceConfigRepository.getCurrentConfig(this)
+            val matched = VoiceCommandMatcher.match(sample, cfg)
+            if (matched == null) {
+                toast("Câu \"$sample\" không khớp lệnh nào → sẽ để Katniss tự xử lý")
+            } else {
+                val (_, detail) = VoiceActionExecutor.execute(this, matched)
+                b.tvVoiceLastHeard.text = "Test lệnh \"$sample\"  →  ${matched.displayTitle} ($detail)"
+            }
+        }
+    }
+
+    private fun syncVoiceConfigFromGithub() {
+        b.tvVoiceStatus.text = "Đang tải bảng lệnh voice.json từ GitHub..."
+        uiScope.launch {
+            try {
+                val cfg = VoiceConfigRepository.syncFromGithub(this@MainActivity)
+                toast("Đã đồng bộ ${cfg.commands.size} lệnh giọng nói từ GitHub!")
+                refreshVoicePanel()
+            } catch (e: Exception) {
+                toast("Lỗi tải voice.json: ${e.message}")
+                refreshVoicePanel()
+            }
+        }
+    }
+
+    private fun refreshVoicePanel() {
+        val enabledByUser = AppConfig.isVoiceBridgeEnabled(this)
+        val a11yEnabled = VoiceAutoEnabler.isAccessibilityServiceEnabled(this)
+        val serviceLive = KatnissVoiceService.isServiceConnected
+        val hasWriteSecure = VoiceAutoEnabler.hasWriteSecureSettings(this)
+        val cfg = VoiceConfigRepository.getCurrentConfig(this)
+
+        b.btnVoiceToggle.text =
+            if (enabledByUser) "Đang BẬT bắt lệnh Katniss" else "Đang TẮT bắt lệnh Katniss"
+
+        val stateLabel = when {
+            !enabledByUser -> "ĐANG TẠM TẮT (bấm nút bên dưới để bật)"
+            serviceLive -> "ĐANG HOẠT ĐỘNG (Sẵn sàng bắt lệnh từ Katniss)"
+            a11yEnabled -> "ĐÃ BẬT ACCESSIBILITY (Đang chờ dịch vụ kết nối)"
+            else -> "CHƯA BẬT QUYỀN ACCESSIBILITY (bấm 'Kích hoạt quyền Accessibility')"
+        }
+
+        val secureLabel = if (hasWriteSecure) {
+            "Có quyền hệ thống WRITE_SECURE_SETTINGS (tự kích hoạt 100%)"
+        } else {
+            "Chế độ chuẩn (nếu không phải priv-app/Root thì bật 1 lần trong Hỗ trợ tiếp cận)"
+        }
+
+        b.tvVoiceStatus.text = buildString {
+            appendLine("• Trạng thái: $stateLabel")
+            appendLine("• Quyền tự bật: $secureLabel")
+            appendLine("• Nguồn lệnh: ${AppConfig.getVoiceJsonUrl(this@MainActivity)}")
+            append("• Đã nạp: ${cfg.commands.size} lệnh tùy biến  •  Gọi kênh động (${cfg.channelRule.targetPackage}): ${if (cfg.channelRule.enabled) "BẬT" else "TẮT"}")
+        }
+
+        val heard = KatnissVoiceService.lastHeardText.ifBlank { "(chưa ghi nhận)" }
+        val act = KatnissVoiceService.lastActionSummary.ifBlank { "--" }
+        b.tvVoiceLastHeard.text = "Câu gần nhất từ Katniss: \"$heard\"  •  Thực thi: $act"
+
+        b.tvVoiceRulesSummary.text = buildString {
+            appendLine("DANH SÁCH LỆNH ĐANG ÁP DỤNG (chỉnh trực tiếp file voice.json trên GitHub):")
+            if (cfg.channelRule.enabled) {
+                appendLine("• [Gọi kênh tự do] Nói \"${cfg.channelRule.prefixes.joinToString(" / ")} <tên kênh>\" → ${cfg.channelRule.targetPackage}")
+            }
+            cfg.commands.take(30).forEach { cmd ->
+                val kws = cmd.keywords.take(4).joinToString(", ")
+                val target = cmd.packageName.ifBlank { cmd.uri.ifBlank { cmd.systemCommand } }
+                appendLine("• ${cmd.name}: [$kws] → ${cmd.action} ($target)")
+            }
+            if (cfg.commands.size > 30) {
+                append("... và ${cfg.commands.size - 30} lệnh khác.")
+            }
+        }.trimEnd()
     }
 
     private fun setupUtilityButtons() {
@@ -288,11 +421,13 @@ class MainActivity : Activity() {
         activeTab = index
         b.btnTabStore.isSelected = index == 0
         b.btnTabInstalled.isSelected = index == 1
-        b.btnTabTools.isSelected = index == 2
+        b.btnTabVoice.isSelected = index == 2
+        b.btnTabTools.isSelected = index == 3
 
         b.panelStore.visibility = if (index == 0) View.VISIBLE else View.GONE
         b.panelInstalled.visibility = if (index == 1) View.VISIBLE else View.GONE
-        b.panelTools.visibility = if (index == 2) View.VISIBLE else View.GONE
+        b.panelVoice.visibility = if (index == 2) View.VISIBLE else View.GONE
+        b.panelTools.visibility = if (index == 3) View.VISIBLE else View.GONE
         b.btnUpdateAll.visibility = if (index == 0) View.VISIBLE else View.GONE
     }
 
@@ -649,28 +784,43 @@ class MainActivity : Activity() {
     private fun showSettingsDialog() {
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_settings, null)
         val etUrl = view.findViewById<EditText>(R.id.etUpdateUrl)
+        val etVoiceUrl = view.findViewById<EditText>(R.id.etVoiceUrl)
         val cbAuto = view.findViewById<CheckBox>(R.id.cbAutoUpdateOnLaunch)
+        val cbVoice = view.findViewById<CheckBox>(R.id.cbVoiceBridgeEnabled)
 
         etUrl.setText(AppConfig.getUpdateJsonUrl(this))
+        etVoiceUrl.setText(AppConfig.getVoiceJsonUrl(this))
         cbAuto.isChecked = AppConfig.isAutoUpdateEnabled(this)
+        cbVoice.isChecked = AppConfig.isVoiceBridgeEnabled(this)
 
         AlertDialog.Builder(this)
-            .setTitle("Cấu hình NTaudio Update")
+            .setTitle("Cấu hình NTaudio Update & Voice")
             .setView(view)
             .setPositiveButton("Lưu & Tải lại") { _, _ ->
-                val normalized = GithubRepository.normalizeCatalogUrl(etUrl.text.toString())
-                AppConfig.setUpdateJsonUrl(this, normalized)
+                val normalizedUpdate = GithubRepository.normalizeCatalogUrl(etUrl.text.toString())
+                val normalizedVoice = GithubRepository.normalizeCatalogUrl(etVoiceUrl.text.toString())
+                AppConfig.setUpdateJsonUrl(this, normalizedUpdate)
+                AppConfig.setVoiceJsonUrl(this, normalizedVoice)
                 AppConfig.setAutoUpdateEnabled(this, cbAuto.isChecked)
+                AppConfig.setVoiceBridgeEnabled(this, cbVoice.isChecked)
                 toast("Đã lưu cấu hình!")
                 selectTab(0)
                 loadGithubCatalog(allowAutoStart = false)
+                uiScope.launch {
+                    try { VoiceConfigRepository.syncFromGithub(this@MainActivity) } catch (_: Exception) {}
+                }
             }
             .setNeutralButton("Khôi phục mặc định") { _, _ ->
                 AppConfig.setUpdateJsonUrl(this, AppConfig.DEFAULT_UPDATE_JSON_URL)
+                AppConfig.setVoiceJsonUrl(this, AppConfig.DEFAULT_VOICE_JSON_URL)
                 AppConfig.setAutoUpdateEnabled(this, AppConfig.DEFAULT_AUTO_UPDATE_ON_LAUNCH)
-                toast("Đã khôi phục link GitHub mặc định")
+                AppConfig.setVoiceBridgeEnabled(this, AppConfig.DEFAULT_VOICE_BRIDGE_ENABLED)
+                toast("Đã khôi phục cấu hình mặc định")
                 selectTab(0)
                 loadGithubCatalog(allowAutoStart = false)
+                uiScope.launch {
+                    try { VoiceConfigRepository.syncFromGithub(this@MainActivity) } catch (_: Exception) {}
+                }
             }
             .setNegativeButton("Đóng", null)
             .show()

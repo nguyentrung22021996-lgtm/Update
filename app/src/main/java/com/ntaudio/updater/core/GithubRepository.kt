@@ -34,13 +34,13 @@ object GithubRepository {
     private fun tryBuildGithubApiRawUrl(rawUrl: String): String? {
         val m = githubRawRegex.matchEntire(rawUrl) ?: return null
         val (owner, repo, branch, path) = m.destructured
-        return "https://api.github.com/repos/$owner/$repo/contents/$path?ref=$branch"
+        return "https://api.github.com/repos/$owner/$repo/contents/$path?ref=$branch&t=${System.currentTimeMillis()}"
     }
 
-    suspend fun fetchCatalog(baseUrl: String): CatalogResult = withContext(Dispatchers.IO) {
+    suspend fun fetchRawText(baseUrl: String): String = withContext(Dispatchers.IO) {
         val normalized = normalizeCatalogUrl(baseUrl)
 
-        // Ưu tiên GitHub Contents API (raw) để né cache 5 phút của Fastly CDN trên raw.githubusercontent.com
+        // Ưu tiên GitHub Contents API (raw + cache buster &t=) để lấy dữ liệu mới ngay tức thì (né cache 5 phút của Fastly CDN)
         val apiUrl = tryBuildGithubApiRawUrl(normalized)
         if (apiUrl != null) {
             try {
@@ -55,7 +55,7 @@ object GithubRepository {
                     if (apiConn.responseCode in 200..299) {
                         val apiBody = apiConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().trim() }
                         if (apiBody.isNotEmpty()) {
-                            return@withContext parseCatalogJson(apiBody)
+                            return@withContext apiBody
                         }
                     }
                 } finally {
@@ -82,12 +82,16 @@ object GithubRepository {
             }
             val bodyStr = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().trim() }
             if (bodyStr.isEmpty()) {
-                throw IOException("File update.json trống")
+                throw IOException("Nội dung JSON trống")
             }
-            parseCatalogJson(bodyStr)
+            bodyStr
         } finally {
             conn.disconnect()
         }
+    }
+
+    suspend fun fetchCatalog(baseUrl: String): CatalogResult = withContext(Dispatchers.IO) {
+        parseCatalogJson(fetchRawText(baseUrl))
     }
 
     private fun parseCatalogJson(raw: String): CatalogResult {

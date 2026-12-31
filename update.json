@@ -24,11 +24,11 @@
     {
       "name": "NTaudio Update (Tự cập nhật)",
       "packageName": "com.ntaudio.updater",
-      "versionCode": 2,
-      "versionName": "1.0.1",
-      "description": "Công cụ cập nhật & quản lý ứng dụng tự động cho Android TV Box (Android 9+)",
+      "versionCode": 3,
+      "versionName": "1.1.0",
+      "description": "Cập nhật ứng dụng tự động + Cầu nối giọng nói Katniss (Android 9+)",
       "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/rom_integration/NTaudioUpdate.apk",
-      "sha256": "91082435e01f23c037551a2e234c3e2c999a6d9588cdcf3d747337732c5c9612",
+      "sha256": "d1c6d2322ed54de2dec96f714fda834f6e6a4b29f631f2bd4ff1cd9d91abdc08",
       "autoInstall": true
     }
   ]

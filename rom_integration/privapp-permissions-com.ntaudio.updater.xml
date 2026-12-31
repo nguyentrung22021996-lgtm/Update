@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chép file này vào /system/etc/permissions/ nếu tích hợp app vào /system/priv-app/NTaudioUpdate/ -->
 <permissions>
     <privapp-permissions package="com.ntaudio.updater">
         <permission name="android.permission.INSTALL_PACKAGES" />
         <permission name="android.permission.DELETE_PACKAGES" />
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
     </privapp-permissions>
 </permissions>

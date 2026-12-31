@@ -83,11 +83,25 @@
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_tab_selector"
             android:focusable="true"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="14dp"
             android:text="@string/tab_installed"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
-            android:textSize="14sp"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnTabVoice"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_tab_selector"
+            android:focusable="true"
+            android:paddingHorizontal="14dp"
+            android:text="@string/tab_voice"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <Button
@@ -97,11 +111,11 @@
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_tab_selector"
             android:focusable="true"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="14dp"
             android:text="@string/tab_tools"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <View
@@ -279,7 +293,153 @@
                 android:paddingBottom="12dp" />
         </LinearLayout>
 
-        <!-- TAB 3: BOX UTILITIES & DIAGNOSTICS -->
+        <!-- TAB 3: KATNISS VOICE BRIDGE -->
+        <ScrollView
+            android:id="@+id/panelVoice"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_panel"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CẦU NỐI GIỌNG NÓI KATNISS (GỌI KÊNH &amp; MỞ APP TÙY Ý)"
+                        android:textColor="@color/accent_cyan"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvVoiceStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingMultiplier="1.25"
+                        android:text="Đang kiểm tra trạng thái dịch vụ giọng nói..."
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tvVoiceLastHeard"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Câu nói gần nhất từ Katniss: (chưa có)"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnVoiceToggle"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_primary"
+                        android:focusable="true"
+                        android:text="Đang BẬT bắt lệnh Katniss"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnVoiceEnableService"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_secondary"
+                        android:focusable="true"
+                        android:text="Kích hoạt quyền Accessibility"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnVoiceSyncGithub"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_secondary"
+                        android:focusable="true"
+                        android:text="Đồng bộ voice.json GitHub"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_panel"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="10dp">
+
+                    <EditText
+                        android:id="@+id/etVoiceTestInput"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:hint="Nhập thử câu nói (vd: mở vtv1, mở kênh vĩnh long 1, mở tivi)"
+                        android:inputType="text"
+                        android:singleLine="true"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_muted"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btnVoiceTestRun"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_button_primary"
+                        android:focusable="true"
+                        android:paddingHorizontal="16dp"
+                        android:text="Test lệnh"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvVoiceRulesSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_panel"
+                    android:lineSpacingMultiplier="1.25"
+                    android:padding="12dp"
+                    android:text="Đang tải danh sách lệnh giọng nói..."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- TAB 4: BOX UTILITIES & DIAGNOSTICS -->
         <ScrollView
             android:id="@+id/panelTools"
             android:layout_width="match_parent"

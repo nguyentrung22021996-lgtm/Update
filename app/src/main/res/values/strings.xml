@@ -3,6 +3,7 @@
     <string name="app_name">Update</string>
     <string name="tab_store">Kho cập nhật</string>
     <string name="tab_installed">Đã cài &amp; Gỡ bỏ</string>
+    <string name="tab_voice">Giọng nói Katniss</string>
     <string name="tab_tools">Tiện ích Box</string>
     <string name="btn_update_all">Cập nhật tất cả</string>
     <string name="btn_stop">Dừng lại</string>
@@ -13,4 +14,6 @@
     <string name="btn_open">Mở</string>
     <string name="btn_uninstall">Gỡ bỏ</string>
     <string name="btn_cancel">Hủy</string>
+    <string name="voice_service_label">NTaudio Voice Bridge (Katniss)</string>
+    <string name="voice_service_description">Hỗ trợ gọi kênh TV và mở ứng dụng tùy ý bằng giọng nói qua Google Assistant (Katniss).</string>
 </resources>
