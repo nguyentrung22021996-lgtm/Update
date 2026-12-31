@@ -1,5 +1,6 @@
 package com.ntaudio.updater.voice
 
+import com.ntaudio.updater.AppConfig
 import java.text.Normalizer
 import java.util.Locale
 
@@ -10,6 +11,17 @@ data class MatchedVoiceAction(
 )
 
 object VoiceCommandMatcher {
+
+    fun getGroupKey(rule: VoiceCommandRule): String {
+        return when {
+            rule.packageName.isNotBlank() -> rule.packageName
+            rule.action == "system" -> AppConfig.GROUP_SYSTEM
+            else -> "custom:${rule.action}"
+        }
+    }
+
+    fun getRuleId(rule: VoiceCommandRule): String =
+        "${rule.action}|${rule.packageName}|${rule.name}"
 
     private val spaceRegex = Regex("\\s+")
     private val punctRegex = Regex("[.,!?;:\"'()\\[\\]{}…·•]+")
@@ -69,7 +81,12 @@ object VoiceCommandMatcher {
         return false
     }
 
-    fun match(rawSpokenText: String, config: VoiceBridgeConfig): MatchedVoiceAction? {
+    fun match(
+        rawSpokenText: String,
+        config: VoiceBridgeConfig,
+        disabledGroups: Set<String> = emptySet(),
+        disabledRules: Set<String> = emptySet()
+    ): MatchedVoiceAction? {
         if (!config.enabled) return null
         if (isLikelyKatnissUiPrompt(rawSpokenText)) return null
 
@@ -81,6 +98,9 @@ object VoiceCommandMatcher {
         var bestScore = -1
 
         for (rule in config.commands) {
+            if (getGroupKey(rule) in disabledGroups) continue
+            if (getRuleId(rule) in disabledRules) continue
+
             for (kw in rule.keywords) {
                 val kwKeep = normalizeKeepAccents(kw)
                 val kwAscii = stripVietnameseAccents(kw)
@@ -114,7 +134,11 @@ object VoiceCommandMatcher {
 
         // 2. Luật gọi kênh động: "mở kênh <tên kênh bất kỳ>" -> gửi thẳng sang app TV đích
         val chRule = config.channelRule
-        if (chRule.enabled && chRule.targetPackage.isNotBlank()) {
+        if (chRule.enabled &&
+            chRule.targetPackage.isNotBlank() &&
+            AppConfig.RULE_CHANNEL_DYNAMIC !in disabledRules &&
+            chRule.targetPackage !in disabledGroups
+        ) {
             val sortedPrefixes = chRule.prefixes.sortedByDescending { it.length }
             for (prefix in sortedPrefixes) {
                 val pKeep = normalizeKeepAccents(prefix)

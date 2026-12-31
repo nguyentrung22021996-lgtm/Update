@@ -6,12 +6,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.SimpleItemAnimator
@@ -52,6 +55,7 @@ class MainActivity : Activity() {
 
     private var activeTab = 0
     private var showSystemApps = false
+    private var showVoiceRuleDetails = false
     private var batchJob: Job? = null
     private var countdownJob: Job? = null
     private var packageSyncJob: Job? = null
@@ -272,16 +276,33 @@ class MainActivity : Activity() {
 
         b.btnVoiceSyncGithub.setOnClickListener { syncVoiceConfigFromGithub() }
 
+        b.btnVoiceEnableAll.setOnClickListener {
+            AppConfig.resetAllVoiceToggles(this)
+            toast("Đã bật lại toàn bộ ứng dụng & lệnh giọng nói!")
+            refreshVoicePanel()
+        }
+
+        b.btnVoiceShowDetails.setOnClickListener {
+            showVoiceRuleDetails = !showVoiceRuleDetails
+            b.layoutVoiceRuleToggles.visibility = if (showVoiceRuleDetails) View.VISIBLE else View.GONE
+            refreshVoicePanel()
+        }
+
         b.btnVoiceTestRun.setOnClickListener {
             val sample = b.etVoiceTestInput.text.toString().trim()
             if (sample.isEmpty()) {
-                toast("Hãy nhập câu nói thử nghiệm (vd: mở vtv1 hoặc mở tivi)")
+                toast("Hãy nhập câu nói thử nghiệm (vd: mở vtv1 hoặc mở karaoke)")
                 return@setOnClickListener
             }
             val cfg = VoiceConfigRepository.getCurrentConfig(this)
-            val matched = VoiceCommandMatcher.match(sample, cfg)
+            val matched = VoiceCommandMatcher.match(
+                sample,
+                cfg,
+                AppConfig.getDisabledVoiceGroups(this),
+                AppConfig.getDisabledVoiceRules(this)
+            )
             if (matched == null) {
-                toast("Câu \"$sample\" không khớp lệnh nào → sẽ để Katniss tự xử lý")
+                toast("Câu \"$sample\" không khớp (hoặc app đang TẮT) → sẽ để Katniss tự xử lý")
             } else {
                 val (_, detail) = VoiceActionExecutor.execute(this, matched)
                 b.tvVoiceLastHeard.text = "Test lệnh \"$sample\"  →  ${matched.displayTitle} ($detail)"
@@ -309,6 +330,8 @@ class MainActivity : Activity() {
         val serviceLive = KatnissVoiceService.isServiceConnected
         val hasWriteSecure = VoiceAutoEnabler.hasWriteSecureSettings(this)
         val cfg = VoiceConfigRepository.getCurrentConfig(this)
+        val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+        val disabledRules = AppConfig.getDisabledVoiceRules(this)
 
         b.btnVoiceToggle.text =
             if (enabledByUser) "Đang BẬT bắt lệnh Katniss" else "Đang TẮT bắt lệnh Katniss"
@@ -326,31 +349,269 @@ class MainActivity : Activity() {
             "Chế độ chuẩn (nếu không phải priv-app/Root thì bật 1 lần trong Hỗ trợ tiếp cận)"
         }
 
+        val activeRuleCount = cfg.commands.count {
+            VoiceCommandMatcher.getGroupKey(it) !in disabledGroups &&
+                VoiceCommandMatcher.getRuleId(it) !in disabledRules
+        }
+        val dynamicActive = cfg.channelRule.enabled &&
+            AppConfig.RULE_CHANNEL_DYNAMIC !in disabledRules &&
+            cfg.channelRule.targetPackage !in disabledGroups
+
         b.tvVoiceStatus.text = buildString {
             appendLine("• Trạng thái: $stateLabel")
             appendLine("• Quyền tự bật: $secureLabel")
             appendLine("• Nguồn lệnh: ${AppConfig.getVoiceJsonUrl(this@MainActivity)}")
-            append("• Đã nạp: ${cfg.commands.size} lệnh tùy biến  •  Gọi kênh động (${cfg.channelRule.targetPackage}): ${if (cfg.channelRule.enabled) "BẬT" else "TẮT"}")
+            append("• Đang bật: $activeRuleCount/${cfg.commands.size} lệnh  •  Gọi kênh tự do: ${if (dynamicActive) "BẬT" else "TẮT"}")
         }
 
         val heard = KatnissVoiceService.lastHeardText.ifBlank { "(chưa ghi nhận)" }
         val act = KatnissVoiceService.lastActionSummary.ifBlank { "--" }
         b.tvVoiceLastHeard.text = "Câu gần nhất từ Katniss: \"$heard\"  •  Thực thi: $act"
 
-        b.tvVoiceRulesSummary.text = buildString {
-            appendLine("DANH SÁCH LỆNH ĐANG ÁP DỤNG (chỉnh trực tiếp file voice.json trên GitHub):")
-            if (cfg.channelRule.enabled) {
-                appendLine("• [Gọi kênh tự do] Nói \"${cfg.channelRule.prefixes.joinToString(" / ")} <tên kênh>\" → ${cfg.channelRule.targetPackage}")
+        b.btnVoiceShowDetails.text = if (showVoiceRuleDetails) {
+            "▲ Ẩn chi tiết từng lệnh (${cfg.commands.size} lệnh)"
+        } else {
+            "▼ Xem / Bật tắt từng lệnh chi tiết (${cfg.commands.size} lệnh)"
+        }
+        b.layoutVoiceRuleToggles.visibility = if (showVoiceRuleDetails) View.VISIBLE else View.GONE
+
+        renderVoiceAppToggles(cfg, disabledGroups, disabledRules)
+        if (showVoiceRuleDetails) {
+            renderVoiceRuleToggles(cfg, disabledGroups, disabledRules)
+        } else {
+            b.layoutVoiceRuleToggles.removeAllViews()
+        }
+    }
+
+    private fun renderVoiceAppToggles(
+        cfg: com.ntaudio.updater.voice.VoiceBridgeConfig,
+        disabledGroups: Set<String>,
+        disabledRules: Set<String>
+    ) {
+        val container = b.layoutVoiceAppToggles
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+
+        // Gom các lệnh theo từng ứng dụng đích / nhóm hệ thống
+        val grouped = LinkedHashMap<String, MutableList<com.ntaudio.updater.voice.VoiceCommandRule>>()
+        for (rule in cfg.commands) {
+            val key = VoiceCommandMatcher.getGroupKey(rule)
+            grouped.getOrPut(key) { ArrayList() }.add(rule)
+        }
+        if (cfg.channelRule.enabled && cfg.channelRule.targetPackage.isNotBlank()) {
+            grouped.getOrPut(cfg.channelRule.targetPackage) { ArrayList() }
+        }
+
+        var dynamicChannelCard: View? = null
+
+        for ((groupKey, rules) in grouped) {
+            val isSystemGroup = groupKey == AppConfig.GROUP_SYSTEM
+            val isPkg = !isSystemGroup && !groupKey.startsWith("custom:")
+            val isEnabled = groupKey !in disabledGroups
+
+            val title = when {
+                isSystemGroup -> "Lệnh hệ thống Android Box"
+                isPkg -> resolveAppDisplayName(groupKey, rules.firstOrNull()?.name ?: groupKey)
+                else -> "Lệnh tùy chỉnh ($groupKey)"
             }
-            cfg.commands.take(30).forEach { cmd ->
-                val kws = cmd.keywords.take(4).joinToString(", ")
-                val target = cmd.packageName.ifBlank { cmd.uri.ifBlank { cmd.systemCommand } }
-                appendLine("• ${cmd.name}: [$kws] → ${cmd.action} ($target)")
+
+            val hasDynamicChannel = cfg.channelRule.enabled && cfg.channelRule.targetPackage == groupKey
+            val sampleKws = rules.flatMap { it.keywords }.distinct().take(5).joinToString(", ")
+            val countDesc = buildString {
+                append("${rules.size} lệnh")
+                if (hasDynamicChannel) append(" + gọi kênh tự do")
+                if (isPkg) append("  •  $groupKey")
+                if (sampleKws.isNotBlank()) append("\nTừ khóa: $sampleKws...")
             }
-            if (cfg.commands.size > 30) {
-                append("... và ${cfg.commands.size - 30} lệnh khác.")
+
+            val card = inflater.inflate(R.layout.item_voice_toggle, container, false)
+            bindToggleCard(
+                card = card,
+                title = title,
+                subtitle = countDesc,
+                iconPackage = if (isPkg) groupKey else null,
+                isEnabled = isEnabled,
+                mutedOverrideText = null
+            ) {
+                val next = !AppConfig.isVoiceGroupEnabled(this, groupKey)
+                AppConfig.setVoiceGroupEnabled(this, groupKey, next)
+                toast(if (next) "Đã BẬT giọng nói cho $title" else "Đã TẮT giọng nói cho $title")
+                updateToggleBadgeView(card, next, null)
+                if (hasDynamicChannel) {
+                    dynamicChannelCard?.let { dynCard ->
+                        val dynEnabled = next && AppConfig.isVoiceRuleEnabled(this, AppConfig.RULE_CHANNEL_DYNAMIC)
+                        updateToggleBadgeView(dynCard, dynEnabled, if (!next) "TẮT THEO APP" else null)
+                    }
+                }
+                updateVoiceStatusSummaryOnly(cfg)
+                if (showVoiceRuleDetails) {
+                    renderVoiceRuleToggles(cfg, AppConfig.getDisabledVoiceGroups(this), AppConfig.getDisabledVoiceRules(this))
+                }
             }
-        }.trimEnd()
+            container.addView(card)
+        }
+
+        // Thẻ bật/tắt riêng luật "Gọi kênh tự do" (mở kênh <tên kênh>)
+        if (cfg.channelRule.enabled) {
+            val parentDisabled = cfg.channelRule.targetPackage in disabledGroups
+            val ruleEnabled = AppConfig.RULE_CHANNEL_DYNAMIC !in disabledRules && !parentDisabled
+            val card = inflater.inflate(R.layout.item_voice_toggle, container, false)
+            dynamicChannelCard = card
+            bindToggleCard(
+                card = card,
+                title = "Gọi kênh tự do (\"${cfg.channelRule.prefixes.take(3).joinToString(" / ")} <tên>\")",
+                subtitle = "Tự chuyển bất kỳ tên kênh nào sang ${cfg.channelRule.targetPackage}",
+                iconPackage = cfg.channelRule.targetPackage,
+                isEnabled = ruleEnabled,
+                mutedOverrideText = if (parentDisabled) "TẮT THEO APP" else null
+            ) {
+                if (cfg.channelRule.targetPackage !in AppConfig.getDisabledVoiceGroups(this)) {
+                    val next = !AppConfig.isVoiceRuleEnabled(this, AppConfig.RULE_CHANNEL_DYNAMIC)
+                    AppConfig.setVoiceRuleEnabled(this, AppConfig.RULE_CHANNEL_DYNAMIC, next)
+                    toast(if (next) "Đã BẬT gọi kênh tự do" else "Đã TẮT gọi kênh tự do")
+                    updateToggleBadgeView(card, next, null)
+                    updateVoiceStatusSummaryOnly(cfg)
+                } else {
+                    toast("Hãy bật lại ứng dụng ${cfg.channelRule.targetPackage} ở trên trước")
+                }
+            }
+            container.addView(card)
+        }
+    }
+
+    private fun renderVoiceRuleToggles(
+        cfg: com.ntaudio.updater.voice.VoiceBridgeConfig,
+        disabledGroups: Set<String>,
+        disabledRules: Set<String>
+    ) {
+        val container = b.layoutVoiceRuleToggles
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+
+        for (rule in cfg.commands) {
+            val groupKey = VoiceCommandMatcher.getGroupKey(rule)
+            val ruleId = VoiceCommandMatcher.getRuleId(rule)
+            val parentDisabled = groupKey in disabledGroups
+            val ruleEnabled = ruleId !in disabledRules && !parentDisabled
+            val kws = rule.keywords.take(5).joinToString(", ")
+            val targetLabel = rule.packageName.ifBlank { rule.uri.ifBlank { rule.systemCommand } }
+
+            val card = inflater.inflate(R.layout.item_voice_toggle, container, false)
+            bindToggleCard(
+                card = card,
+                title = rule.name,
+                subtitle = "[$kws]  →  ${rule.action} ($targetLabel)",
+                iconPackage = rule.packageName.takeIf { it.isNotBlank() },
+                isEnabled = ruleEnabled,
+                mutedOverrideText = if (parentDisabled) "TẮT THEO APP" else null
+            ) {
+                if (groupKey in AppConfig.getDisabledVoiceGroups(this)) {
+                    toast("Ứng dụng chứa lệnh này đang bị TẮT ở danh sách trên")
+                } else {
+                    val next = !AppConfig.isVoiceRuleEnabled(this, ruleId)
+                    AppConfig.setVoiceRuleEnabled(this, ruleId, next)
+                    toast(if (next) "Đã BẬT lệnh: ${rule.name}" else "Đã TẮT lệnh: ${rule.name}")
+                    updateToggleBadgeView(card, next, null)
+                    updateVoiceStatusSummaryOnly(cfg)
+                }
+            }
+            container.addView(card)
+        }
+    }
+
+    private fun bindToggleCard(
+        card: View,
+        title: String,
+        subtitle: String,
+        iconPackage: String?,
+        isEnabled: Boolean,
+        mutedOverrideText: String?,
+        onClick: () -> Unit
+    ) {
+        val iv = card.findViewById<ImageView>(R.id.ivVoiceIcon)
+        val tvTitle = card.findViewById<TextView>(R.id.tvVoiceTitle)
+        val tvSub = card.findViewById<TextView>(R.id.tvVoiceSub)
+
+        tvTitle.text = title
+        tvSub.text = subtitle
+        updateToggleBadgeView(card, isEnabled, mutedOverrideText)
+
+        if (!iconPackage.isNullOrBlank()) {
+            iv.tag = iconPackage
+            val cached = AppInventoryHelper.getCachedIcon(iconPackage)
+            if (cached != null) {
+                iv.setImageDrawable(cached)
+            } else {
+                iv.setImageResource(R.mipmap.ic_launcher)
+                uiScope.launch {
+                    val drawable = AppInventoryHelper.loadAppIcon(this@MainActivity, iconPackage)
+                    if (drawable != null && iv.tag == iconPackage) {
+                        iv.setImageDrawable(drawable)
+                    }
+                }
+            }
+        } else {
+            iv.setImageResource(R.mipmap.ic_launcher)
+        }
+
+        card.setOnClickListener { onClick() }
+    }
+
+    private fun updateToggleBadgeView(card: View, isEnabled: Boolean, overrideText: String?) {
+        val badge = card.findViewById<TextView>(R.id.tvVoiceToggleBadge)
+        val tvTitle = card.findViewById<TextView>(R.id.tvVoiceTitle)
+        badge.text = overrideText ?: if (isEnabled) "ĐANG BẬT" else "ĐÃ TẮT"
+        val colorRes = if (isEnabled) R.color.status_installed else R.color.status_not_installed
+        badge.backgroundTintList = ColorStateList.valueOf(getColor(colorRes))
+        tvTitle.alpha = if (isEnabled) 1.0f else 0.55f
+    }
+
+    private fun updateVoiceStatusSummaryOnly(cfg: com.ntaudio.updater.voice.VoiceBridgeConfig) {
+        val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+        val disabledRules = AppConfig.getDisabledVoiceRules(this)
+        val activeRuleCount = cfg.commands.count {
+            VoiceCommandMatcher.getGroupKey(it) !in disabledGroups &&
+                VoiceCommandMatcher.getRuleId(it) !in disabledRules
+        }
+        val dynamicActive = cfg.channelRule.enabled &&
+            AppConfig.RULE_CHANNEL_DYNAMIC !in disabledRules &&
+            cfg.channelRule.targetPackage !in disabledGroups
+
+        val enabledByUser = AppConfig.isVoiceBridgeEnabled(this)
+        val a11yEnabled = VoiceAutoEnabler.isAccessibilityServiceEnabled(this)
+        val serviceLive = KatnissVoiceService.isServiceConnected
+        val hasWriteSecure = VoiceAutoEnabler.hasWriteSecureSettings(this)
+        val stateLabel = when {
+            !enabledByUser -> "ĐANG TẠM TẮT (bấm nút bên dưới để bật)"
+            serviceLive -> "ĐANG HOẠT ĐỘNG (Sẵn sàng bắt lệnh từ Katniss)"
+            a11yEnabled -> "ĐÃ BẬT ACCESSIBILITY (Đang chờ dịch vụ kết nối)"
+            else -> "CHƯA BẬT QUYỀN ACCESSIBILITY (bấm 'Kích hoạt quyền Accessibility')"
+        }
+        val secureLabel = if (hasWriteSecure) {
+            "Có quyền hệ thống WRITE_SECURE_SETTINGS (tự kích hoạt 100%)"
+        } else {
+            "Chế độ chuẩn (nếu không phải priv-app/Root thì bật 1 lần trong Hỗ trợ tiếp cận)"
+        }
+        b.tvVoiceStatus.text = buildString {
+            appendLine("• Trạng thái: $stateLabel")
+            appendLine("• Quyền tự bật: $secureLabel")
+            appendLine("• Nguồn lệnh: ${AppConfig.getVoiceJsonUrl(this@MainActivity)}")
+            append("• Đang bật: $activeRuleCount/${cfg.commands.size} lệnh  •  Gọi kênh tự do: ${if (dynamicActive) "BẬT" else "TẮT"}")
+        }
+    }
+
+    private fun resolveAppDisplayName(pkg: String, fallback: String): String {
+        return try {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info).toString()
+        } catch (_: Exception) {
+            when (pkg) {
+                "com.apptv.tvplus" -> "TVPlus (Chưa cài)"
+                "com.ntaudio.ntkaraoke" -> "NT Karaoke (Chưa cài)"
+                "com.google.android.youtube.tv" -> "Youtube TV (Chưa cài)"
+                else -> fallback
+            }
+        }
     }
 
     private fun setupUtilityButtons() {

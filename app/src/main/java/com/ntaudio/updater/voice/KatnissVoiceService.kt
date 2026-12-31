@@ -114,7 +114,9 @@ class KatnissVoiceService : AccessibilityService() {
         lastHeardText = candidate
 
         // Nếu đã khớp ngay 1 lệnh tường minh (vd: VTV1, HTV7, mở tivi...) -> cắt nhanh để chặn Katniss trước khi hỏi server!
-        val quickMatch = VoiceCommandMatcher.match(candidate, config)
+        val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+        val disabledRules = AppConfig.getDisabledVoiceRules(this)
+        val quickMatch = VoiceCommandMatcher.match(candidate, config, disabledGroups, disabledRules)
         val delayMs = when {
             quickMatch != null && !quickMatch.displayTitle.startsWith("Mở kênh ") ->
                 config.settleDelayMs.coerceAtMost(260L)
@@ -137,7 +139,9 @@ class KatnissVoiceService : AccessibilityService() {
             return
         }
 
-        val matched = VoiceCommandMatcher.match(spokenText, config) ?: return
+        val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+        val disabledRules = AppConfig.getDisabledVoiceRules(this)
+        val matched = VoiceCommandMatcher.match(spokenText, config, disabledGroups, disabledRules) ?: return
         lastTriggeredTimeMs = now
         lastTriggeredNormalized = norm
         lastCandidateText = ""
@@ -306,8 +310,10 @@ class KatnissVoiceService : AccessibilityService() {
         }
 
         if (collected.isEmpty()) return null
+        val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+        val disabledRules = AppConfig.getDisabledVoiceRules(this)
         for (text in collected) {
-            if (VoiceCommandMatcher.match(text, config) != null) {
+            if (VoiceCommandMatcher.match(text, config, disabledGroups, disabledRules) != null) {
                 return text
             }
         }

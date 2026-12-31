@@ -17,11 +17,22 @@ object AppConfig {
     const val DEFAULT_VOICE_BRIDGE_ENABLED = true
     const val AUTO_UPDATE_COUNTDOWN_SECONDS = 3
 
+    const val GROUP_SYSTEM = "__system__"
+    const val RULE_CHANNEL_DYNAMIC = "__channel_rule__"
+
     private const val PREF_NAME = "ntaudio_updater_prefs"
     private const val KEY_JSON_URL = "update_json_url"
     private const val KEY_VOICE_URL = "voice_json_url"
     private const val KEY_AUTO_UPDATE = "auto_update_on_launch"
     private const val KEY_VOICE_ENABLED = "voice_bridge_enabled"
+    private const val KEY_DISABLED_VOICE_GROUPS = "disabled_voice_groups"
+    private const val KEY_DISABLED_VOICE_RULES = "disabled_voice_rules"
+
+    @Volatile
+    private var cachedDisabledGroups: Set<String>? = null
+
+    @Volatile
+    private var cachedDisabledRules: Set<String>? = null
 
     fun getUpdateJsonUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -76,6 +87,60 @@ object AppConfig {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_VOICE_ENABLED, enabled)
+            .apply()
+    }
+
+    fun getDisabledVoiceGroups(context: Context): Set<String> {
+        cachedDisabledGroups?.let { return it }
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val set = prefs.getStringSet(KEY_DISABLED_VOICE_GROUPS, emptySet())?.toSet() ?: emptySet()
+        cachedDisabledGroups = set
+        return set
+    }
+
+    fun isVoiceGroupEnabled(context: Context, groupKey: String): Boolean =
+        groupKey !in getDisabledVoiceGroups(context)
+
+    fun setVoiceGroupEnabled(context: Context, groupKey: String, enabled: Boolean) {
+        val next = getDisabledVoiceGroups(context).toMutableSet()
+        if (enabled) next.remove(groupKey) else next.add(groupKey)
+        val immutable = next.toSet()
+        cachedDisabledGroups = immutable
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_DISABLED_VOICE_GROUPS, immutable)
+            .apply()
+    }
+
+    fun getDisabledVoiceRules(context: Context): Set<String> {
+        cachedDisabledRules?.let { return it }
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val set = prefs.getStringSet(KEY_DISABLED_VOICE_RULES, emptySet())?.toSet() ?: emptySet()
+        cachedDisabledRules = set
+        return set
+    }
+
+    fun isVoiceRuleEnabled(context: Context, ruleId: String): Boolean =
+        ruleId !in getDisabledVoiceRules(context)
+
+    fun setVoiceRuleEnabled(context: Context, ruleId: String, enabled: Boolean) {
+        val next = getDisabledVoiceRules(context).toMutableSet()
+        if (enabled) next.remove(ruleId) else next.add(ruleId)
+        val immutable = next.toSet()
+        cachedDisabledRules = immutable
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_DISABLED_VOICE_RULES, immutable)
+            .apply()
+    }
+
+    fun resetAllVoiceToggles(context: Context) {
+        cachedDisabledGroups = emptySet()
+        cachedDisabledRules = emptySet()
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_DISABLED_VOICE_GROUPS)
+            .remove(KEY_DISABLED_VOICE_RULES)
             .apply()
     }
 }
