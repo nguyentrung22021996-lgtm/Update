@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.ntaudio.updater.AppConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,10 @@ class KatnissVoiceService : AccessibilityService() {
         @Volatile
         var lastActionTimestamp: Long = 0L
             private set
+
+        @Volatile
+        var lastForegroundAppPackage: String = ""
+            private set
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -45,6 +50,8 @@ class KatnissVoiceService : AccessibilityService() {
     private var lastEventTimeMs: Long = 0L
     private var lastTriggeredTimeMs: Long = 0L
     private var lastTriggeredNormalized: String = ""
+    private var karaokeAccelerated: Boolean = false
+    private var lastDispatchedWasKaraoke: Boolean = false
 
     // Cửa sổ dọn dẹp overlay phản hồi trễ của Katniss ("Không tìm thấy kênh"...) sau khi đã thực thi lệnh
     private var suppressKatnissUntilMs: Long = 0L
@@ -55,6 +62,7 @@ class KatnissVoiceService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isServiceConnected = true
+        seedCurrentForegroundApp()
         serviceScope.launch {
             try {
                 VoiceConfigRepository.syncFromGithub(applicationContext)
@@ -82,7 +90,21 @@ class KatnissVoiceService : AccessibilityService() {
 
         val pkg = event.packageName?.toString() ?: return
         val config = VoiceConfigRepository.getCurrentConfig(this)
-        if (!config.enabled || pkg !in config.katnissPackages) return
+
+        // Ghi nhớ ứng dụng thật đang mở trước khi Katniss bật lên (để biết đang ở trong NT Karaoke hay không)
+        trackForegroundApp(event, pkg, config)
+
+        if (!config.enabled || pkg !in config.katnissPackages) {
+            // Nếu Katniss vừa kịp mở YouTube trễ ngay sau khi ta đã chuyển câu nói vào NT Karaoke -> đưa NT Karaoke lại trước mặt
+            if (lastDispatchedWasKaraoke &&
+                pkg == "com.google.android.youtube.tv" &&
+                System.currentTimeMillis() < suppressKatnissUntilMs
+            ) {
+                lastDispatchedWasKaraoke = false
+                bringKaraokeBackToFront()
+            }
+            return
+        }
 
         val now = System.currentTimeMillis()
 
@@ -99,19 +121,37 @@ class KatnissVoiceService : AccessibilityService() {
             return
         }
 
-        // Phiên giọng nói mới sau hơn 2.5 giây -> reset lastCandidateText để nói lại cùng 1 kênh vẫn ăn
+        // Phiên giọng nói mới sau hơn 2.5 giây -> reset lastCandidateText để nói lại cùng 1 kênh/bài vẫn ăn
         if (now - lastEventTimeMs > 2500L) {
             lastCandidateText = ""
+            karaokeAccelerated = false
         }
         lastEventTimeMs = now
 
         val candidate = extractBestKatnissText(event, config) ?: return
         if (VoiceCommandMatcher.isLikelyKatnissUiPrompt(candidate)) return
 
+        val inKaraoke = AppConfig.isKaraokeVoiceForwardEnabled(this) && isKaraokeUnderlying(config)
         val norm = VoiceCommandMatcher.normalizeKeepAccents(candidate)
-        if (norm.isEmpty() || norm == lastCandidateText) return
+        if (norm.isEmpty()) return
+
+        if (norm == lastCandidateText) {
+            // Nếu đang ở trong NT Karaoke và Katniss vừa chuyển sang trạng thái loading (đã chốt xong câu nói) -> tăng tốc ngay!
+            if (inKaraoke && !karaokeAccelerated && pendingRunnable != null && isKatnissLoadingState(config)) {
+                karaokeAccelerated = true
+                pendingRunnable?.let { handler.removeCallbacks(it) }
+                val fastRunnable = Runnable {
+                    processSettledSpeech(candidate, config, inKaraoke)
+                }
+                pendingRunnable = fastRunnable
+                handler.postDelayed(fastRunnable, 110L)
+            }
+            return
+        }
+
         lastCandidateText = norm
         lastHeardText = candidate
+        karaokeAccelerated = false
 
         // Nếu đã khớp ngay 1 lệnh tường minh (vd: VTV1, HTV7, mở tivi...) -> cắt nhanh để chặn Katniss trước khi hỏi server!
         val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
@@ -120,19 +160,31 @@ class KatnissVoiceService : AccessibilityService() {
         val delayMs = when {
             quickMatch != null && !quickMatch.displayTitle.startsWith("Mở kênh ") ->
                 config.settleDelayMs.coerceAtMost(260L)
+            inKaraoke -> {
+                if (isKatnissLoadingState(config)) {
+                    karaokeAccelerated = true
+                    110L
+                } else {
+                    520L
+                }
+            }
             else ->
                 config.settleDelayMs.coerceAtLeast(420L)
         }
 
         pendingRunnable?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {
-            processSettledSpeech(candidate, config)
+            processSettledSpeech(candidate, config, inKaraoke)
         }
         pendingRunnable = runnable
         handler.postDelayed(runnable, delayMs)
     }
 
-    private fun processSettledSpeech(spokenText: String, config: VoiceBridgeConfig) {
+    private fun processSettledSpeech(
+        spokenText: String,
+        config: VoiceBridgeConfig,
+        inKaraokeHint: Boolean
+    ) {
         val now = System.currentTimeMillis()
         val norm = VoiceCommandMatcher.normalizeKeepAccents(spokenText)
         if (now - lastTriggeredTimeMs < config.cooldownMs && norm == lastTriggeredNormalized) {
@@ -141,18 +193,47 @@ class KatnissVoiceService : AccessibilityService() {
 
         val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
         val disabledRules = AppConfig.getDisabledVoiceRules(this)
-        val matched = VoiceCommandMatcher.match(spokenText, config, disabledGroups, disabledRules) ?: return
+        var matched = VoiceCommandMatcher.match(spokenText, config, disabledGroups, disabledRules)
+        var isKaraokeForward = false
+
+        if (matched == null &&
+            AppConfig.isKaraokeVoiceForwardEnabled(this) &&
+            (inKaraokeHint || isKaraokeUnderlying(config)) &&
+            spokenText.trim().length >= 2
+        ) {
+            val cleanQuery = spokenText.trim()
+            val karaokeRule = VoiceCommandRule(
+                name = "Tìm bài: $cleanQuery",
+                keywords = emptyList(),
+                action = "karaoke_search",
+                packageName = AppConfig.PACKAGE_NT_KARAOKE,
+                intentAction = AppConfig.ACTION_KARAOKE_VOICE_QUERY,
+                query = cleanQuery,
+                closeKatniss = true
+            )
+            matched = MatchedVoiceAction(
+                displayTitle = "NT Karaoke: $cleanQuery",
+                rule = karaokeRule,
+                resolvedQuery = cleanQuery
+            )
+            isKaraokeForward = true
+        }
+
+        if (matched == null) return
+
         lastTriggeredTimeMs = now
         lastTriggeredNormalized = norm
         lastCandidateText = ""
+        karaokeAccelerated = false
+        lastDispatchedWasKaraoke = isKaraokeForward
 
         if (matched.rule.closeKatniss) {
-            // Kích hoạt cửa sổ dọn dẹp overlay Katniss 3.5 giây (dập tắt bảng "Không tìm thấy kênh" nếu Google trả về trễ)
+            // Kích hoạt cửa sổ dọn dẹp overlay Katniss 3.5 giây (dập tắt bảng phản hồi trễ của Katniss)
             suppressKatnissUntilMs = now + 3500L
             lastSuppressDismissMs = now
             suppressDismissCount = 0
 
-            // 1. Giật AudioFocus tạm 900ms để ngắt ngay giọng đọc TTS "Không tìm thấy kênh" của Katniss
+            // 1. Giật AudioFocus tạm 900ms để ngắt ngay giọng đọc TTS của Katniss
             muteKatnissTtsBriefly()
 
             // 2. Hủy ngay phiên Katniss đang focus (trước khi mở app đích)
@@ -165,20 +246,168 @@ class KatnissVoiceService : AccessibilityService() {
                 }
             }, 80L)
 
-            // 4. Mở app / chuyển kênh đích ngay sau 140ms
+            // 4. Mở app / chuyển kênh / tìm bài Karaoke đích ngay sau 140ms
+            val finalMatch = matched
             handler.postDelayed({
-                val (_, summary) = VoiceActionExecutor.execute(this, matched)
-                lastActionSummary = "${matched.displayTitle} ($summary)"
+                val (_, summary) = VoiceActionExecutor.execute(this, finalMatch)
+                lastActionSummary = "${finalMatch.displayTitle} ($summary)"
                 lastActionTimestamp = System.currentTimeMillis()
             }, 140L)
 
-            // 5. Hậu kiểm sau 500ms & 1200ms: chỉ gửi BACK nếu Katniss thật sự đang cướp focus (không bao giờ bấm BACK nhầm vào TVPlus!)
+            // 5. Hậu kiểm sau 500ms & 1200ms: chỉ gửi BACK nếu Katniss thật sự đang cướp focus
             schedulePostCleanupCheck(config, 500L)
             schedulePostCleanupCheck(config, 1200L)
         } else {
             val (_, summary) = VoiceActionExecutor.execute(this, matched)
             lastActionSummary = "${matched.displayTitle} ($summary)"
             lastActionTimestamp = System.currentTimeMillis()
+        }
+    }
+
+    private fun seedCurrentForegroundApp() {
+        val config = VoiceConfigRepository.getCurrentConfig(this)
+        try {
+            val active = rootInActiveWindow
+            if (active != null) {
+                val p = active.packageName?.toString()
+                @Suppress("DEPRECATION")
+                active.recycle()
+                if (!p.isNullOrBlank() && isTrackableAppPackage(p, config)) {
+                    lastForegroundAppPackage = p
+                    return
+                }
+            }
+            val winList = windows ?: return
+            for (win in winList.sortedByDescending { it.layer }) {
+                if (win.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val r = win.root ?: continue
+                val p = r.packageName?.toString()
+                @Suppress("DEPRECATION")
+                r.recycle()
+                if (!p.isNullOrBlank() && isTrackableAppPackage(p, config)) {
+                    lastForegroundAppPackage = p
+                    return
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun isTrackableAppPackage(pkg: String, config: VoiceBridgeConfig): Boolean {
+        if (pkg in config.katnissPackages) return false
+        if (pkg == "com.android.systemui" || pkg == "android") return false
+        if (pkg.contains("inputmethod", ignoreCase = true) || pkg.contains("latinime", ignoreCase = true)) return false
+        return true
+    }
+
+    private fun trackForegroundApp(event: AccessibilityEvent, pkg: String, config: VoiceBridgeConfig) {
+        if (!isTrackableAppPackage(pkg, config)) return
+        val cls = event.className?.toString().orEmpty()
+        if (cls.contains("Toast", ignoreCase = true)) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            lastForegroundAppPackage = pkg
+        } else if (lastForegroundAppPackage.isEmpty() && event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            lastForegroundAppPackage = pkg
+        }
+    }
+
+    private fun isKaraokeUnderlying(config: VoiceBridgeConfig): Boolean {
+        try {
+            val winList = windows
+            if (!winList.isNullOrEmpty()) {
+                val sorted = winList.sortedByDescending { it.layer }
+                for (win in sorted) {
+                    if (win.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                    val root = win.root ?: continue
+                    val pkg = root.packageName?.toString()
+                    @Suppress("DEPRECATION")
+                    root.recycle()
+                    if (pkg.isNullOrBlank()) continue
+                    if (pkg in config.katnissPackages || pkg == "com.android.systemui" || pkg == "android") {
+                        continue
+                    }
+                    return pkg == AppConfig.PACKAGE_NT_KARAOKE
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return lastForegroundAppPackage == AppConfig.PACKAGE_NT_KARAOKE
+    }
+
+    private fun findKatnissRoot(config: VoiceBridgeConfig): AccessibilityNodeInfo? {
+        val active = rootInActiveWindow
+        if (active != null) {
+            val activePkg = active.packageName?.toString()
+            if (activePkg != null && activePkg in config.katnissPackages) {
+                return active
+            }
+            @Suppress("DEPRECATION")
+            active.recycle()
+        }
+        return try {
+            val winList = windows ?: return null
+            val sorted = winList.sortedByDescending { it.layer }
+            for (win in sorted) {
+                val r = win.root ?: continue
+                val p = r.packageName?.toString()
+                if (p != null && p in config.katnissPackages) {
+                    return r
+                }
+                @Suppress("DEPRECATION")
+                r.recycle()
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isKatnissLoadingState(config: VoiceBridgeConfig): Boolean {
+        val root = findKatnissRoot(config) ?: return false
+        return try {
+            val loadingIds = listOf(
+                "com.google.android.katniss:id/on_search_loading",
+                "com.google.android.katniss:id/on_search_loading_spinner",
+                "com.google.android.katniss:id/transcription_waiting_for_results",
+                "com.google.android.katniss:id/text_response_content"
+            )
+            var found = false
+            for (id in loadingIds) {
+                val nodes = try {
+                    root.findAccessibilityNodeInfosByViewId(id)
+                } catch (_: Exception) {
+                    null
+                }
+                if (!nodes.isNullOrEmpty()) {
+                    for (n in nodes) {
+                        if (n.isVisibleToUser) found = true
+                        @Suppress("DEPRECATION")
+                        n.recycle()
+                    }
+                    if (found) break
+                }
+            }
+            found
+        } catch (_: Exception) {
+            false
+        } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
+        }
+    }
+
+    private fun bringKaraokeBackToFront() {
+        try {
+            val intent = Intent().apply {
+                setClassName(AppConfig.PACKAGE_NT_KARAOKE, "com.ntaudio.ntkaraoke.ui.MainActivity")
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
         }
     }
 
@@ -303,9 +532,26 @@ class KatnissVoiceService : AccessibilityService() {
     )
 
     private fun extractBestKatnissText(event: AccessibilityEvent, config: VoiceBridgeConfig): String? {
-        val root = rootInActiveWindow
         val spokenFromQueryView = ArrayList<String>()
 
+        // 0. Kiểm tra trực tiếp event.source nếu chính node phát sự kiện là ô user_query / spoken_text
+        val src = event.source
+        if (src != null) {
+            try {
+                val srcId = src.viewIdResourceName
+                if (srcId != null && srcId in katnissSpokenViewIds) {
+                    val t = src.text?.toString()?.trim().orEmpty()
+                    if (t.length in 2..90 && !VoiceCommandMatcher.isLikelyKatnissUiPrompt(t)) {
+                        spokenFromQueryView.add(t)
+                    }
+                }
+            } finally {
+                @Suppress("DEPRECATION")
+                src.recycle()
+            }
+        }
+
+        val root = findKatnissRoot(config)
         if (root != null) {
             try {
                 // 1. Ưu tiên tuyệt đối: chỉ đọc đúng ô câu nói của người dùng (tránh đọc nhầm thẻ kết quả YouTube/FAPtv)
@@ -371,7 +617,7 @@ class KatnissVoiceService : AccessibilityService() {
             }
         }
 
-        return null
+        return spokenFromQueryView.firstOrNull()
     }
 
     private fun collectNonResultNodeTexts(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int) {

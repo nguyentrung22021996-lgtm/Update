@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.ntaudio.updater.AppConfig
 import com.ntaudio.updater.core.AppInventoryHelper
 import com.ntaudio.updater.core.SystemToolsHelper
 
@@ -21,6 +22,7 @@ object VoiceActionExecutor {
         val result: Pair<Boolean, String> = when (rule.action) {
             "open_app" -> openApp(context, rule)
             "media_search" -> launchMediaSearch(context, rule, match.resolvedQuery)
+            "karaoke_search" -> forwardToKaraokeSearch(context, rule, match.resolvedQuery)
             "deep_link", "intent" -> launchCustomIntent(context, rule, match.resolvedQuery)
             "broadcast" -> sendCustomBroadcast(context, rule, match.resolvedQuery)
             "system" -> executeSystemCommand(context, rule.systemCommand)
@@ -92,6 +94,50 @@ object VoiceActionExecutor {
                 true to "Đã mở ${rule.packageName} (dự phòng)"
             } else {
                 false to "Không gọi được ${rule.packageName}: ${e.message}"
+            }
+        }
+    }
+
+    private fun forwardToKaraokeSearch(
+        context: Context,
+        rule: VoiceCommandRule,
+        query: String
+    ): Pair<Boolean, String> {
+        val pkg = rule.packageName.ifBlank { AppConfig.PACKAGE_NT_KARAOKE }
+        val actionStr = rule.intentAction.ifBlank { AppConfig.ACTION_KARAOKE_VOICE_QUERY }
+        val clean = query.trim()
+        if (clean.isEmpty()) return false to "Câu tìm kiếm trống"
+
+        var sentBroadcast = false
+        try {
+            val broadcast = Intent(actionStr).apply {
+                setPackage(pkg)
+                putExtra("voice_query", clean)
+                putExtra(SearchManager.QUERY, clean)
+            }
+            context.sendBroadcast(broadcast)
+            sentBroadcast = true
+        } catch (_: Exception) {
+        }
+
+        return try {
+            val activityIntent = Intent(actionStr).apply {
+                setClassName(pkg, "com.ntaudio.ntkaraoke.ui.MainActivity")
+                putExtra("voice_query", clean)
+                putExtra(SearchManager.QUERY, clean)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            }
+            context.startActivity(activityIntent)
+            true to "Đã tìm bài \"$clean\" trong NT Karaoke"
+        } catch (e: Exception) {
+            if (sentBroadcast) {
+                true to "Đã gửi \"$clean\" tới NT Karaoke"
+            } else {
+                false to "Không gửi được tới NT Karaoke: ${e.message}"
             }
         }
     }

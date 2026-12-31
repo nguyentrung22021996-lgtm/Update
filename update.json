@@ -4,11 +4,11 @@
     {
       "name": "NT Karaoke",
       "packageName": "com.ntaudio.ntkaraoke",
-      "versionCode": 9,
-      "versionName": "1.3.9",
-      "description": "Ứng dụng hát Karaoke cho Android TV Box (ntkaraoke.apk)",
+      "versionCode": 10,
+      "versionName": "1.3.10",
+      "description": "Ứng dụng hát Karaoke Android TV Box (tìm bài bằng chính nút Voice remote + gán phím scanCode)",
       "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/apks/ntkaraoke.apk",
-      "sha256": "400db6d2b9b203ae0673f2035f4ce5ad8ffa1befbe5d9eeb8d0206991e9ade45",
+      "sha256": "cc2508326181228bf89138acc431fec8587d5c98ad17e808cecceac5c72678e9",
       "autoInstall": true
     },
     {
@@ -34,11 +34,11 @@
     {
       "name": "NTaudio Update (Tự cập nhật)",
       "packageName": "com.ntaudio.updater",
-      "versionCode": 7,
-      "versionName": "1.2.1",
-      "description": "Cập nhật tự động + Cầu nối Katniss gọi kênh TVPlus ổn định (không chặn tìm video YouTube/FAPtv)",
+      "versionCode": 8,
+      "versionName": "1.3.0",
+      "description": "Cập nhật tự động + Cầu nối Katniss gọi kênh TVPlus & dùng nút Voice tìm bài trong NT Karaoke",
       "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/rom_integration/NTaudioUpdate.apk",
-      "sha256": "42942e80f1d37eff9e12becf877440a9238aa46da765907bfe65d7deba325292",
+      "sha256": "dd8b2ec1f68e5d6733d5737eb057f47a4f12969fb6742bdec06cd12bde44eccf",
       "autoInstall": true
     }
   ]

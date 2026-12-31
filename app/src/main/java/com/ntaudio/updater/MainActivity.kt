@@ -364,11 +364,12 @@ class MainActivity : Activity() {
             AppConfig.RULE_CHANNEL_DYNAMIC !in disabledRules &&
             cfg.channelRule.targetPackage !in disabledGroups
 
+        val karaokeForward = AppConfig.isKaraokeVoiceForwardEnabled(this)
         b.tvVoiceStatus.text = buildString {
             appendLine("• Trạng thái: $stateLabel")
             appendLine("• Quyền tự bật: $secureLabel")
             appendLine("• Nguồn lệnh: ${AppConfig.getVoiceJsonUrl(this@MainActivity)}")
-            append("• Đang bật: $activeRuleCount/${cfg.commands.size} lệnh  •  Gọi kênh tự do: ${if (dynamicActive) "BẬT" else "TẮT"}")
+            append("• Đang bật: $activeRuleCount/${cfg.commands.size} lệnh  •  Gọi kênh tự do: ${if (dynamicActive) "BẬT" else "TẮT"}  •  Mic trong NT Karaoke: ${if (karaokeForward) "BẬT" else "TẮT"}")
         }
 
         val heard = KatnissVoiceService.lastHeardText.ifBlank { "(chưa ghi nhận)" }
@@ -398,6 +399,28 @@ class MainActivity : Activity() {
         val container = b.layoutVoiceAppToggles
         container.removeAllViews()
         val inflater = LayoutInflater.from(this)
+
+        // Thẻ bật/tắt cầu nối nút Voice (Mic) ngay bên trong app NT Karaoke
+        val karaokeForwardCard = inflater.inflate(R.layout.item_voice_toggle, container, false)
+        val karaokeForwardEnabled = AppConfig.isKaraokeVoiceForwardEnabled(this)
+        bindToggleCard(
+            card = karaokeForwardCard,
+            title = "Tìm bài bằng nút Voice trong NT Karaoke",
+            subtitle = "Đang mở NT Karaoke → bấm nút Mic remote nói tên bài sẽ tìm thẳng trong NT Karaoke (ở ngoài vẫn tìm YouTube bình thường)",
+            iconPackage = AppConfig.PACKAGE_NT_KARAOKE,
+            isEnabled = karaokeForwardEnabled,
+            mutedOverrideText = null
+        ) {
+            val next = !AppConfig.isKaraokeVoiceForwardEnabled(this)
+            AppConfig.setKaraokeVoiceForwardEnabled(this, next)
+            toast(
+                if (next) "Đã BẬT dùng nút Voice tìm bài trong NT Karaoke"
+                else "Đã TẮT dùng nút Voice trong NT Karaoke"
+            )
+            updateToggleBadgeView(karaokeForwardCard, next, null)
+            updateVoiceStatusSummaryOnly(cfg)
+        }
+        container.addView(karaokeForwardCard)
 
         // Gom các lệnh theo từng ứng dụng đích / nhóm hệ thống
         val grouped = LinkedHashMap<String, MutableList<com.ntaudio.updater.voice.VoiceCommandRule>>()
@@ -599,11 +622,12 @@ class MainActivity : Activity() {
         } else {
             "Chế độ chuẩn (nếu không phải priv-app/Root thì bật 1 lần trong Hỗ trợ tiếp cận)"
         }
+        val karaokeForward = AppConfig.isKaraokeVoiceForwardEnabled(this)
         b.tvVoiceStatus.text = buildString {
             appendLine("• Trạng thái: $stateLabel")
             appendLine("• Quyền tự bật: $secureLabel")
             appendLine("• Nguồn lệnh: ${AppConfig.getVoiceJsonUrl(this@MainActivity)}")
-            append("• Đang bật: $activeRuleCount/${cfg.commands.size} lệnh  •  Gọi kênh tự do: ${if (dynamicActive) "BẬT" else "TẮT"}")
+            append("• Đang bật: $activeRuleCount/${cfg.commands.size} lệnh  •  Gọi kênh tự do: ${if (dynamicActive) "BẬT" else "TẮT"}  •  Mic trong NT Karaoke: ${if (karaokeForward) "BẬT" else "TẮT"}")
         }
     }
 

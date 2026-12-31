@@ -15,16 +15,20 @@ object AppConfig {
 
     const val DEFAULT_AUTO_UPDATE_ON_LAUNCH = true
     const val DEFAULT_VOICE_BRIDGE_ENABLED = true
+    const val DEFAULT_KARAOKE_VOICE_FORWARD = true
     const val AUTO_UPDATE_COUNTDOWN_SECONDS = 3
 
     const val GROUP_SYSTEM = "__system__"
     const val RULE_CHANNEL_DYNAMIC = "__channel_rule__"
+    const val PACKAGE_NT_KARAOKE = "com.ntaudio.ntkaraoke"
+    const val ACTION_KARAOKE_VOICE_QUERY = "com.ntaudio.ntkaraoke.ACTION_VOICE_QUERY"
 
     private const val PREF_NAME = "ntaudio_updater_prefs"
     private const val KEY_JSON_URL = "update_json_url"
     private const val KEY_VOICE_URL = "voice_json_url"
     private const val KEY_AUTO_UPDATE = "auto_update_on_launch"
     private const val KEY_VOICE_ENABLED = "voice_bridge_enabled"
+    private const val KEY_KARAOKE_VOICE_FORWARD = "karaoke_voice_forward"
     private const val KEY_DISABLED_VOICE_GROUPS = "disabled_voice_groups"
     private const val KEY_DISABLED_VOICE_RULES = "disabled_voice_rules"
 
@@ -33,6 +37,9 @@ object AppConfig {
 
     @Volatile
     private var cachedDisabledRules: Set<String>? = null
+
+    @Volatile
+    private var cachedKaraokeForward: Boolean? = null
 
     fun getUpdateJsonUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -134,13 +141,31 @@ object AppConfig {
             .apply()
     }
 
+    fun isKaraokeVoiceForwardEnabled(context: Context): Boolean {
+        cachedKaraokeForward?.let { return it }
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean(KEY_KARAOKE_VOICE_FORWARD, DEFAULT_KARAOKE_VOICE_FORWARD)
+        cachedKaraokeForward = enabled
+        return enabled
+    }
+
+    fun setKaraokeVoiceForwardEnabled(context: Context, enabled: Boolean) {
+        cachedKaraokeForward = enabled
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_KARAOKE_VOICE_FORWARD, enabled)
+            .apply()
+    }
+
     fun resetAllVoiceToggles(context: Context) {
         cachedDisabledGroups = emptySet()
         cachedDisabledRules = emptySet()
+        cachedKaraokeForward = true
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_DISABLED_VOICE_GROUPS)
             .remove(KEY_DISABLED_VOICE_RULES)
+            .putBoolean(KEY_KARAOKE_VOICE_FORWARD, true)
             .apply()
     }
 }
