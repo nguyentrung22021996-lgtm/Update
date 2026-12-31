@@ -17,6 +17,9 @@ object GithubRepository {
     private val githubBlobRegex =
         Regex("^https?://github\\.com/([^/]+)/([^/]+)/blob/(.+)$", RegexOption.IGNORE_CASE)
 
+    private val githubRawRegex =
+        Regex("^https?://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+?)(?:\\?.*)?$", RegexOption.IGNORE_CASE)
+
     fun normalizeCatalogUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()
         val match = githubBlobRegex.matchEntire(trimmed)
@@ -28,8 +31,41 @@ object GithubRepository {
         }
     }
 
+    private fun tryBuildGithubApiRawUrl(rawUrl: String): String? {
+        val m = githubRawRegex.matchEntire(rawUrl) ?: return null
+        val (owner, repo, branch, path) = m.destructured
+        return "https://api.github.com/repos/$owner/$repo/contents/$path?ref=$branch"
+    }
+
     suspend fun fetchCatalog(baseUrl: String): CatalogResult = withContext(Dispatchers.IO) {
         val normalized = normalizeCatalogUrl(baseUrl)
+
+        // Ưu tiên GitHub Contents API (raw) để né cache 5 phút của Fastly CDN trên raw.githubusercontent.com
+        val apiUrl = tryBuildGithubApiRawUrl(normalized)
+        if (apiUrl != null) {
+            try {
+                val apiConn = SimpleHttpClient.openConnection(
+                    rawUrl = apiUrl,
+                    method = "GET",
+                    noCache = true,
+                    readTimeoutMs = 15_000,
+                    accept = "application/vnd.github.raw"
+                )
+                try {
+                    if (apiConn.responseCode in 200..299) {
+                        val apiBody = apiConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().trim() }
+                        if (apiBody.isNotEmpty()) {
+                            return@withContext parseCatalogJson(apiBody)
+                        }
+                    }
+                } finally {
+                    apiConn.disconnect()
+                }
+            } catch (_: Exception) {
+                // Nếu chạm rate-limit API hoặc lỗi mạng tạm thời, tự động dự phòng sang raw.githubusercontent.com
+            }
+        }
+
         val separator = if (normalized.contains("?")) "&" else "?"
         val noCacheUrl = "${normalized}${separator}t=${System.currentTimeMillis()}"
 

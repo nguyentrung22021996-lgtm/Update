@@ -19,7 +19,8 @@ object SimpleHttpClient {
         rawUrl: String,
         method: String = "GET",
         noCache: Boolean = false,
-        readTimeoutMs: Int = READ_TIMEOUT_MS
+        readTimeoutMs: Int = READ_TIMEOUT_MS,
+        accept: String? = null
     ): HttpURLConnection {
         var currentUrl = rawUrl.trim()
         if (!currentUrl.startsWith("http://", ignoreCase = true) &&
@@ -36,8 +37,12 @@ object SimpleHttpClient {
                 instanceFollowRedirects = false
                 useCaches = false
                 setRequestProperty("User-Agent", USER_AGENT)
+                if (!accept.isNullOrBlank()) {
+                    setRequestProperty("Accept", accept)
+                }
                 if (noCache) {
                     setRequestProperty("Cache-Control", "no-cache")
+                    setRequestProperty("Pragma", "no-cache")
                 }
             }
 
