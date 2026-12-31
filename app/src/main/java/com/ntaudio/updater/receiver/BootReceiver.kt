@@ -4,11 +4,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.ntaudio.updater.AppConfig
+import com.ntaudio.updater.voice.KatnissVoiceService
 import com.ntaudio.updater.voice.VoiceAutoEnabler
 import com.ntaudio.updater.voice.VoiceConfigRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class BootReceiver : BroadcastReceiver() {
@@ -26,7 +28,14 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 if (AppConfig.isVoiceBridgeEnabled(appCtx)) {
-                    VoiceAutoEnabler.tryEnableSilently(appCtx)
+                    val isPackageReplace = action == Intent.ACTION_MY_PACKAGE_REPLACED
+                    if (isPackageReplace) {
+                        delay(1500L)
+                    }
+                    VoiceAutoEnabler.tryEnableSilently(
+                        appCtx,
+                        forceRebind = isPackageReplace && !KatnissVoiceService.isServiceConnected
+                    )
                     VoiceConfigRepository.syncFromGithub(appCtx)
                 }
             } catch (_: Exception) {

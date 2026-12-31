@@ -151,22 +151,6 @@
       "closeKatniss": true
     },
     {
-      "name": "Mở NT Karaoke",
-      "keywords": ["mở karaoke", "bật karaoke", "vào karaoke", "hát karaoke", "mở nt karaoke", "nt karaoke"],
-      "matchMode": "exact",
-      "action": "open_app",
-      "packageName": "com.ntaudio.ntkaraoke",
-      "closeKatniss": true
-    },
-    {
-      "name": "Mở Youtube TV",
-      "keywords": ["mở youtube", "bật youtube", "mở tizen", "mở youtube tv"],
-      "matchMode": "exact",
-      "action": "open_app",
-      "packageName": "com.google.android.youtube.tv",
-      "closeKatniss": true
-    },
-    {
       "name": "Mở NTaudio Update",
       "keywords": ["mở cập nhật", "mở update", "mở kho ứng dụng", "cập nhật ứng dụng"],
       "matchMode": "contains",
@@ -205,8 +189,7 @@
       "mở kênh",
       "xem kênh",
       "chuyển kênh",
-      "bật kênh",
-      "kênh"
+      "bật kênh"
     ],
     "targetPackage": "com.apptv.tvplus",
     "action": "media_search",

@@ -26,7 +26,7 @@ data class VoiceCommandRule(
 
 data class ChannelRuleConfig(
     val enabled: Boolean = true,
-    val prefixes: List<String> = listOf("mở kênh", "xem kênh", "chuyển kênh", "bật kênh", "kênh"),
+    val prefixes: List<String> = listOf("mở kênh", "xem kênh", "chuyển kênh", "bật kênh"),
     val targetPackage: String = "com.apptv.tvplus",
     val action: String = "media_search",
     val aliases: Map<String, String> = emptyMap()
@@ -159,7 +159,7 @@ object VoiceConfigRepository {
             val prefixes = if (prefArr != null && prefArr.length() > 0) {
                 List(prefArr.length()) { prefArr.optString(it, "").trim() }.filter { it.isNotEmpty() }
             } else {
-                listOf("mở kênh", "xem kênh", "chuyển kênh", "bật kênh", "kênh")
+                listOf("mở kênh", "xem kênh", "chuyển kênh", "bật kênh")
             }
             val aliases = LinkedHashMap<String, String>()
             val aliasObj = chObj.optJSONObject("aliases")
@@ -201,13 +201,6 @@ object VoiceConfigRepository {
                     matchMode = "contains",
                     action = "open_app",
                     packageName = "com.apptv.tvplus"
-                ),
-                VoiceCommandRule(
-                    name = "Mở Youtube TV",
-                    keywords = listOf("mở youtube", "bật youtube", "mở tizen"),
-                    matchMode = "exact",
-                    action = "open_app",
-                    packageName = "com.google.android.youtube.tv"
                 ),
                 VoiceCommandRule(
                     name = "Mở NTaudio Update",

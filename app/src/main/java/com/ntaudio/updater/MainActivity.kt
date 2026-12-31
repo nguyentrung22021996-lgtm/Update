@@ -102,6 +102,10 @@ class MainActivity : Activity() {
                     VoiceConfigRepository.syncFromGithub(this@MainActivity)
                 } catch (_: Exception) {
                 }
+                delay(1500L)
+                if (!KatnissVoiceService.isServiceConnected) {
+                    VoiceAutoEnabler.tryEnableSilently(this@MainActivity, forceRebind = true)
+                }
             }
         }
 
@@ -263,13 +267,16 @@ class MainActivity : Activity() {
         b.btnVoiceEnableService.setOnClickListener {
             uiScope.launch {
                 val (ok, msg) = withContext(Dispatchers.IO) {
-                    VoiceAutoEnabler.tryEnableSilently(this@MainActivity)
+                    VoiceAutoEnabler.tryEnableSilently(
+                        this@MainActivity,
+                        forceRebind = !KatnissVoiceService.isServiceConnected
+                    )
                 }
                 toast(msg)
                 if (!ok) {
                     VoiceAutoEnabler.openAccessibilitySettings(this@MainActivity)
                 }
-                delay(350L)
+                delay(450L)
                 refreshVoicePanel()
             }
         }
@@ -291,7 +298,7 @@ class MainActivity : Activity() {
         b.btnVoiceTestRun.setOnClickListener {
             val sample = b.etVoiceTestInput.text.toString().trim()
             if (sample.isEmpty()) {
-                toast("Hãy nhập câu nói thử nghiệm (vd: mở vtv1 hoặc mở karaoke)")
+                toast("Hãy nhập câu nói thử nghiệm (vd: mở vtv1 hoặc mở kênh vĩnh long 1)")
                 return@setOnClickListener
             }
             val cfg = VoiceConfigRepository.getCurrentConfig(this)

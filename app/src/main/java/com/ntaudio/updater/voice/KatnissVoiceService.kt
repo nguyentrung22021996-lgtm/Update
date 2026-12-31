@@ -289,39 +289,106 @@ class KatnissVoiceService : AccessibilityService() {
         }
     }
 
+    private val katnissSpokenViewIds = listOf(
+        "com.google.android.katniss:id/user_query",
+        "com.google.android.katniss:id/spoken_text",
+        "com.google.android.katniss:id/lb_search_text_editor",
+        "com.google.android.katniss:id/search_src_text",
+        "com.google.android.katniss:id/search_box",
+        "com.google.android.katniss:id/remote_input_text",
+        "com.google.android.googlequicksearchbox:id/user_query",
+        "com.google.android.googlequicksearchbox:id/spoken_text",
+        "com.google.android.googlequicksearchbox:id/search_box",
+        "com.google.android.googlequicksearchbox:id/search_src_text"
+    )
+
     private fun extractBestKatnissText(event: AccessibilityEvent, config: VoiceBridgeConfig): String? {
-        val collected = ArrayList<String>()
-
-        event.text?.forEach { cs ->
-            val s = cs?.toString()?.trim().orEmpty()
-            if (s.length in 2..90 && !VoiceCommandMatcher.isLikelyKatnissUiPrompt(s)) {
-                collected.add(s)
-            }
-        }
-
         val root = rootInActiveWindow
+        val spokenFromQueryView = ArrayList<String>()
+
         if (root != null) {
             try {
-                collectNodeTexts(root, collected, depth = 0)
+                // 1. Ưu tiên tuyệt đối: chỉ đọc đúng ô câu nói của người dùng (tránh đọc nhầm thẻ kết quả YouTube/FAPtv)
+                for (viewId in katnissSpokenViewIds) {
+                    val nodes = try {
+                        root.findAccessibilityNodeInfosByViewId(viewId)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (!nodes.isNullOrEmpty()) {
+                        for (n in nodes) {
+                            try {
+                                val t = n.text?.toString()?.trim().orEmpty()
+                                if (t.length in 2..90 && !VoiceCommandMatcher.isLikelyKatnissUiPrompt(t)) {
+                                    if (!spokenFromQueryView.contains(t)) {
+                                        spokenFromQueryView.add(t)
+                                    }
+                                }
+                            } finally {
+                                @Suppress("DEPRECATION")
+                                n.recycle()
+                            }
+                        }
+                    }
+                }
+
+                if (spokenFromQueryView.isNotEmpty()) {
+                    val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+                    val disabledRules = AppConfig.getDisabledVoiceRules(this)
+                    for (text in spokenFromQueryView) {
+                        if (VoiceCommandMatcher.match(text, config, disabledGroups, disabledRules) != null) {
+                            return text
+                        }
+                    }
+                    return spokenFromQueryView.firstOrNull()
+                }
+
+                // 2. Dự phòng cho bản Katniss khác không dùng viewId chuẩn:
+                // chỉ quét phần header, BỎ QUA danh sách thẻ kết quả (RecyclerView / GridView / suggestions)
+                val collected = ArrayList<String>()
+                if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                    event.text?.forEach { cs ->
+                        val s = cs?.toString()?.trim().orEmpty()
+                        if (s.length in 2..90 && !VoiceCommandMatcher.isLikelyKatnissUiPrompt(s)) {
+                            collected.add(s)
+                        }
+                    }
+                }
+                collectNonResultNodeTexts(root, collected, depth = 0)
+                if (collected.isEmpty()) return null
+
+                val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
+                val disabledRules = AppConfig.getDisabledVoiceRules(this)
+                for (text in collected) {
+                    if (VoiceCommandMatcher.match(text, config, disabledGroups, disabledRules) != null) {
+                        return text
+                    }
+                }
+                return collected.firstOrNull()
             } finally {
                 @Suppress("DEPRECATION")
                 root.recycle()
             }
         }
 
-        if (collected.isEmpty()) return null
-        val disabledGroups = AppConfig.getDisabledVoiceGroups(this)
-        val disabledRules = AppConfig.getDisabledVoiceRules(this)
-        for (text in collected) {
-            if (VoiceCommandMatcher.match(text, config, disabledGroups, disabledRules) != null) {
-                return text
-            }
-        }
-        return collected.lastOrNull()
+        return null
     }
 
-    private fun collectNodeTexts(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int) {
-        if (depth > 8 || out.size >= 24) return
+    private fun collectNonResultNodeTexts(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int) {
+        if (depth > 6 || out.size >= 8) return
+        val cls = node.className?.toString().orEmpty()
+        val viewId = node.viewIdResourceName.orEmpty()
+        if (cls.contains("RecyclerView", ignoreCase = true) ||
+            cls.contains("GridView", ignoreCase = true) ||
+            cls.contains("ListView", ignoreCase = true) ||
+            viewId.contains("result", ignoreCase = true) ||
+            viewId.contains("suggestion", ignoreCase = true) ||
+            viewId.contains("card", ignoreCase = true) ||
+            viewId.contains("carousel", ignoreCase = true)
+        ) {
+            return
+        }
+
         val txt = node.text?.toString()?.trim()
         if (!txt.isNullOrEmpty() && txt.length in 2..90 && !VoiceCommandMatcher.isLikelyKatnissUiPrompt(txt)) {
             if (!out.contains(txt)) {
@@ -332,7 +399,7 @@ class KatnissVoiceService : AccessibilityService() {
         for (i in 0 until childCount) {
             val child = node.getChild(i) ?: continue
             try {
-                collectNodeTexts(child, out, depth + 1)
+                collectNonResultNodeTexts(child, out, depth + 1)
             } finally {
                 @Suppress("DEPRECATION")
                 child.recycle()
