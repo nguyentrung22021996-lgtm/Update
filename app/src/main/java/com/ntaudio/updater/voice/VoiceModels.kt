@@ -98,8 +98,8 @@ object VoiceConfigRepository {
     fun parseConfig(rawJson: String): VoiceBridgeConfig {
         val root = JSONObject(rawJson)
         val enabled = root.optBoolean("enabled", true)
-        val settleDelay = root.optLong("settleDelayMs", 650L).coerceIn(250L, 2500L)
-        val cooldown = root.optLong("cooldownMs", 2200L).coerceIn(800L, 8000L)
+        val settleDelay = root.optLong("settleDelayMs", 260L).coerceIn(150L, 2500L)
+        val cooldown = root.optLong("cooldownMs", 2000L).coerceIn(800L, 8000L)
 
         val pkgArr = root.optJSONArray("katnissPackages")
         val katnissPkgs = if (pkgArr != null && pkgArr.length() > 0) {

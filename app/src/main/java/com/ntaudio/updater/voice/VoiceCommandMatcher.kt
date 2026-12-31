@@ -56,7 +56,14 @@ object VoiceCommandMatcher {
         val norm = normalizeKeepAccents(trimmed)
         if (norm.isEmpty()) return true
         if (norm in katnissUiNoise) return true
-        if (norm.startsWith("thử nói ") || norm.startsWith("hãy thử nói ") || norm.startsWith("try saying ")) {
+        if (norm.startsWith("thử nói ") ||
+            norm.startsWith("hãy thử nói ") ||
+            norm.startsWith("try saying ") ||
+            norm.contains("không tìm thấy kênh") ||
+            norm.contains("khong tim thay kenh") ||
+            norm.contains("rất tiếc") ||
+            norm.contains("sorry")
+        ) {
             return true
         }
         return false

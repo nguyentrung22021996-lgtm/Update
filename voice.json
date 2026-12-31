@@ -4,8 +4,8 @@
     "com.google.android.katniss",
     "com.google.android.googlequicksearchbox"
   ],
-  "settleDelayMs": 650,
-  "cooldownMs": 2200,
+  "settleDelayMs": 240,
+  "cooldownMs": 2000,
   "commands": [
     {
       "name": "Kênh VTV1",
