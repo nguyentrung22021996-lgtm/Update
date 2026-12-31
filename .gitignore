@@ -1,0 +1,21 @@
+# Build & Gradle
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE & local config
+.idea/
+*.iml
+local.properties
+.DS_Store
+Thumbs.db
+
+# Private signing keystores (KHÔNG đẩy lên GitHub công khai)
+*.keystore
+*.jks
+
+# Project khác nằm tạm trong thư mục làm việc
+Project C# DVT RTD_TOOL/

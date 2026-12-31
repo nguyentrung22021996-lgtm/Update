@@ -1,0 +1,35 @@
+{
+  "announcement": "Kho ứng dụng NTaudio - Cập nhật tự động",
+  "apps": [
+    {
+      "name": "NT Karaoke",
+      "packageName": "com.ntaudio.ntkaraoke",
+      "versionCode": 2,
+      "versionName": "1.2.0",
+      "description": "Ứng dụng hát Karaoke tối ưu cho Android TV Box",
+      "apkUrl": "https://github.com/nguyentrung22021996-lgtm/Update/releases/download/v1.0.0/ntkaraoke.apk",
+      "sha256": "",
+      "autoInstall": true
+    },
+    {
+      "name": "SmartTube (YouTube Không Quảng Cáo)",
+      "packageName": "com.teamsmart.videomanager.tv",
+      "versionCode": 2500,
+      "versionName": "25.00",
+      "description": "Xem YouTube mượt mà trên TV Box, chặn quảng cáo tự động",
+      "apkUrl": "https://github.com/nguyentrung22021996-lgtm/Update/releases/download/v1.0.0/smarttube.apk",
+      "sha256": "",
+      "autoInstall": true
+    },
+    {
+      "name": "NTaudio Update (Tự cập nhật)",
+      "packageName": "com.ntaudio.updater",
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "description": "Công cụ cập nhật ứng dụng tự động của NTaudio (Android 9+)",
+      "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/rom_integration/NTaudioUpdate.apk",
+      "sha256": "",
+      "autoInstall": true
+    }
+  ]
+}

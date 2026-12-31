@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Update</string>
+    <string name="tab_store">Kho cập nhật</string>
+    <string name="tab_installed">Đã cài &amp; Gỡ bỏ</string>
+    <string name="tab_tools">Tiện ích Box</string>
+    <string name="btn_update_all">Cập nhật tất cả</string>
+    <string name="btn_stop">Dừng lại</string>
+    <string name="btn_refresh">Tải lại</string>
+    <string name="btn_install">Cài đặt</string>
+    <string name="btn_update">Cập nhật</string>
+    <string name="btn_reinstall">Cài lại</string>
+    <string name="btn_open">Mở</string>
+    <string name="btn_uninstall">Gỡ bỏ</string>
+    <string name="btn_cancel">Hủy</string>
+</resources>

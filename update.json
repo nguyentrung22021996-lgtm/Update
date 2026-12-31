@@ -1,0 +1,15 @@
+{
+  "announcement": "Kho ứng dụng NTaudio - Cập nhật tự động (Android 9+)",
+  "apps": [
+    {
+      "name": "NTaudio Update (Tự cập nhật)",
+      "packageName": "com.ntaudio.updater",
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "description": "Công cụ cập nhật & quản lý ứng dụng tự động cho Android TV Box (Android 9+)",
+      "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/rom_integration/NTaudioUpdate.apk",
+      "sha256": "cdb47e19534d96dc6d32a936b0bc06e91c930c76893c0b8625ad981c110eeddd",
+      "autoInstall": true
+    }
+  ]
+}
