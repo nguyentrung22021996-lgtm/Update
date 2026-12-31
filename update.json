@@ -6,9 +6,29 @@
       "packageName": "com.ntaudio.ntkaraoke",
       "versionCode": 9,
       "versionName": "1.3.9",
-      "description": "Ứng dụng Android TV Box (ntkaraoke.apk)",
+      "description": "Ứng dụng hát Karaoke cho Android TV Box (ntkaraoke.apk)",
       "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/apks/ntkaraoke.apk",
       "sha256": "400db6d2b9b203ae0673f2035f4ce5ad8ffa1befbe5d9eeb8d0206991e9ade45",
+      "autoInstall": true
+    },
+    {
+      "name": "TVPlus",
+      "packageName": "com.apptv.tvplus",
+      "versionCode": 7,
+      "versionName": "1.0.6",
+      "description": "Ứng dụng xem truyền hình Android TV Box (TVPlus.apk)",
+      "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/apks/TVPlus.apk",
+      "sha256": "8e6a9f230c487684c77cdf35a212b23af84e90457a3e94afbf50df043729a7c1",
+      "autoInstall": true
+    },
+    {
+      "name": "Youtube TV",
+      "packageName": "com.google.android.youtube.tv",
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "description": "Ứng dụng xem YouTube Android TV Box (tizen.apk)",
+      "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/apks/tizen.apk",
+      "sha256": "472dcbe509c54f4d9deb1dbf5cdde59934065e8a4c64c5a63d6060a9ad3edf2e",
       "autoInstall": true
     },
     {
