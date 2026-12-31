@@ -151,6 +151,14 @@
       "closeKatniss": true
     },
     {
+      "name": "Mở NT Karaoke",
+      "keywords": ["mở karaoke", "bật karaoke", "vào karaoke", "hát karaoke", "mở nt karaoke", "nt karaoke"],
+      "matchMode": "exact",
+      "action": "open_app",
+      "packageName": "com.ntaudio.ntkaraoke",
+      "closeKatniss": true
+    },
+    {
       "name": "Mở Youtube TV",
       "keywords": ["mở youtube", "bật youtube", "mở tizen", "mở youtube tv"],
       "matchMode": "exact",
