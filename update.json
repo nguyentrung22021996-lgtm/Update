@@ -2,6 +2,16 @@
   "announcement": "Kho ứng dụng NTaudio - Cập nhật tự động (Android 9+)",
   "apps": [
     {
+      "name": "NT Karaoke",
+      "packageName": "com.ntaudio.ntkaraoke.remote",
+      "versionCode": 6,
+      "versionName": "1.3.6",
+      "description": "Ứng dụng Android TV Box (ntkaraoke.apk)",
+      "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/apks/ntkaraoke.apk",
+      "sha256": "139ded573ae56cb43c1b55feade0459b6e079692d07577214486381be4d974ad",
+      "autoInstall": true
+    },
+    {
       "name": "TVPlus",
       "packageName": "com.apptv.tvplus",
       "versionCode": 7,
