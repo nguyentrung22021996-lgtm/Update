@@ -2,9 +2,10 @@
 <resources>
     <string name="app_name">Update</string>
     <string name="tab_store">Kho cập nhật</string>
-    <string name="tab_installed">Đã cài &amp; Gỡ bỏ</string>
-    <string name="tab_voice">Giọng nói Katniss</string>
-    <string name="tab_tools">Tiện ích Box</string>
+    <string name="tab_installed">Đã cài</string>
+    <string name="tab_voice">Giọng nói</string>
+    <string name="tab_keys">Phím tắt</string>
+    <string name="tab_tools">Tiện ích</string>
     <string name="btn_update_all">Cập nhật tất cả</string>
     <string name="btn_stop">Dừng lại</string>
     <string name="btn_refresh">Tải lại</string>

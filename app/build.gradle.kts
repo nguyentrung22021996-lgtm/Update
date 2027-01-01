@@ -11,8 +11,8 @@ android {
         applicationId = "com.ntaudio.updater"
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.4.0"
 
         resourceConfigurations += listOf("vi", "en")
     }

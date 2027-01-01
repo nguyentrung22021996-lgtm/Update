@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.CheckBox
@@ -29,6 +30,8 @@ import com.ntaudio.updater.model.AppSyncState
 import com.ntaudio.updater.model.InstalledAppItem
 import com.ntaudio.updater.model.RemoteAppItem
 import com.ntaudio.updater.receiver.PackageOpResult
+import com.ntaudio.updater.remote.RemoteKeyManager
+import com.ntaudio.updater.remote.RemoteKeyMapping
 import com.ntaudio.updater.ui.InstalledAppAdapter
 import com.ntaudio.updater.ui.RemoteAppAdapter
 import com.ntaudio.updater.voice.KatnissVoiceService
@@ -62,6 +65,10 @@ class MainActivity : Activity() {
     private var singleJobs = mutableMapOf<String, Job>()
     private var hasAutoTriggeredOnce = false
     private var isFirstResume = true
+    private var learnDialog: AlertDialog? = null
+    private var learnCountdownJob: Job? = null
+    private var learnReceiverRegistered = false
+    private var keyLearnedReceiver: BroadcastReceiver? = null
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -89,10 +96,12 @@ class MainActivity : Activity() {
         setupRecyclerViews()
         setupTabsAndButtons()
         setupVoiceButtons()
+        setupKeysButtons()
         setupUtilityButtons()
         registerPackageListener()
 
         uiScope.launch(Dispatchers.IO) {
+            RemoteKeyManager.syncConfigToDaemon(this@MainActivity)
             ApkDownloader.getApkCacheDir(this@MainActivity).listFiles()
                 ?.filter { it.name.endsWith(".part") }
                 ?.forEach { it.delete() }
@@ -130,6 +139,8 @@ class MainActivity : Activity() {
         } else if (activeTab == 2) {
             refreshVoicePanel()
         } else if (activeTab == 3) {
+            refreshKeysPanel()
+        } else if (activeTab == 4) {
             refreshToolsPanel()
         }
     }
@@ -143,6 +154,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopKeyLearning()
         uiScope.cancel()
         AppInventoryHelper.clearIconCache()
         try {
@@ -210,9 +222,14 @@ class MainActivity : Activity() {
             selectTab(2)
             refreshVoicePanel()
         }
-        b.btnTabTools.setOnClickListener {
+        b.btnTabKeys.setOnClickListener {
             cancelAutoCountdown()
             selectTab(3)
+            refreshKeysPanel()
+        }
+        b.btnTabTools.setOnClickListener {
+            cancelAutoCountdown()
+            selectTab(4)
             refreshToolsPanel()
         }
 
@@ -222,6 +239,7 @@ class MainActivity : Activity() {
                 0 -> loadGithubCatalog(allowAutoStart = false)
                 1 -> loadInstalledApps()
                 2 -> syncVoiceConfigFromGithub()
+                3 -> refreshKeysPanel()
                 else -> refreshToolsPanel()
             }
             refreshHeaderMetrics()
@@ -645,6 +663,316 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun setupKeysButtons() {
+        b.btnKeysLearn.setOnClickListener { startKeyLearningFlow() }
+
+        b.btnKeysReset.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Khôi phục phím mặc định")
+                .setMessage("Đặt lại toàn bộ bảng phím tắt Remote (Xanh Dương, Đỏ, Xanh Lá, F8/F11/F16/F17/F19, TV2, Program, Tape) và bật lại Tắt tiếng Katniss?")
+                .setPositiveButton("Khôi phục") { _, _ ->
+                    uiScope.launch {
+                        withContext(Dispatchers.IO) { RemoteKeyManager.resetToDefaults(this@MainActivity) }
+                        toast("Đã khôi phục bảng phím mặc định & áp dụng ngay!")
+                        refreshKeysPanel()
+                    }
+                }
+                .setNegativeButton("Hủy", null)
+                .show()
+        }
+
+        b.btnKeysRefresh.setOnClickListener {
+            uiScope.launch {
+                withContext(Dispatchers.IO) { RemoteKeyManager.syncConfigToDaemon(this@MainActivity) }
+                refreshKeysPanel()
+                toast("Đã làm mới trạng thái phím tắt & Katniss")
+            }
+        }
+    }
+
+    private fun refreshKeysPanel() {
+        uiScope.launch {
+            val status = withContext(Dispatchers.IO) {
+                RemoteKeyManager.syncConfigToDaemon(this@MainActivity)
+                RemoteKeyManager.getDaemonStatus(this@MainActivity)
+            }
+            val keysEnabled = RemoteKeyManager.isRemoteKeysEnabled(this@MainActivity)
+            val katnissMute = RemoteKeyManager.isKatnissMuteEnabled(this@MainActivity)
+            val mappings = RemoteKeyManager.getMappings(this@MainActivity)
+
+            val daemonLine = when {
+                status.isAlive ->
+                    "ĐANG HOẠT ĐỘNG (ntaudio_keyd v${status.version}, PID ${status.pid} • 0% CPU, bắt 100% phím IR/BT & MSC_SCAN)"
+                status.binaryInstalled ->
+                    "ĐÃ CHÈN TRONG ROM (đang chờ ntaudio_keyd báo nhịp sau khi khởi động lại Box)"
+                else ->
+                    "CHƯA CHÈN ntaudio_keyd VÀO ROM (hãy dùng NTaudio_ROM_Injector tick chọn 'Tắt tiếng Katniss + Phím tắt Remote')"
+            }
+
+            b.tvKeysStatus.text = buildString {
+                appendLine("• Dịch vụ hệ thống: $daemonLine")
+                appendLine("• Tắt tiếng Katniss (PLAY_AUDIO deny): ${if (katnissMute) "ĐANG BẬT (im lặng)" else "ĐANG TẮT (cho phép nói)"}")
+                append("• Phím tắt Remote: ${if (keysEnabled) "ĐANG BẬT" else "ĐANG TẮT"}  •  Đã gán: ${mappings.size} phím")
+            }
+
+            renderKeyMasterToggles(katnissMute, keysEnabled)
+            renderKeyMappingsList(mappings)
+        }
+    }
+
+    private fun renderKeyMasterToggles(katnissMute: Boolean, keysEnabled: Boolean) {
+        val container = b.layoutKeyMasterToggles
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+
+        val muteCard = inflater.inflate(R.layout.item_voice_toggle, container, false)
+        bindToggleCard(
+            card = muteCard,
+            title = "Tắt tiếng phản hồi của Katniss (Mute PLAY_AUDIO)",
+            subtitle = "Chặn tiếng nói / tiếng bíp phản hồi của Google Assistant (chạy 1 lần khi boot + đổi trực tiếp không cần khởi động lại)",
+            iconPackage = "com.google.android.katniss",
+            isEnabled = katnissMute,
+            mutedOverrideText = if (katnissMute) "ĐANG TẮT TIẾNG" else "ĐANG BẬT TIẾNG"
+        ) {
+            val next = !RemoteKeyManager.isKatnissMuteEnabled(this)
+            uiScope.launch {
+                withContext(Dispatchers.IO) { RemoteKeyManager.setKatnissMuteEnabled(this@MainActivity, next) }
+                toast(if (next) "Đã TẮT tiếng phản hồi Katniss" else "Đã BẬT lại tiếng phản hồi Katniss")
+                refreshKeysPanel()
+            }
+        }
+        container.addView(muteCard)
+
+        val enableCard = inflater.inflate(R.layout.item_voice_toggle, container, false)
+        bindToggleCard(
+            card = enableCard,
+            title = "Bật phím tắt mở ứng dụng từ Remote",
+            subtitle = "Cho phép dùng nút màu (Đỏ/Xanh/Vàng), phím F8..F19, TV2, Tape... mở nhanh app bất kỳ (~20ms)",
+            iconPackage = null,
+            isEnabled = keysEnabled,
+            mutedOverrideText = null
+        ) {
+            val next = !RemoteKeyManager.isRemoteKeysEnabled(this)
+            uiScope.launch {
+                withContext(Dispatchers.IO) { RemoteKeyManager.setRemoteKeysEnabled(this@MainActivity, next) }
+                toast(if (next) "Đã BẬT phím tắt mở App từ Remote" else "Đã TẮT phím tắt mở App từ Remote")
+                refreshKeysPanel()
+            }
+        }
+        container.addView(enableCard)
+    }
+
+    private fun renderKeyMappingsList(mappings: List<RemoteKeyMapping>) {
+        val container = b.layoutKeyMappings
+        container.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+
+        if (mappings.isEmpty()) {
+            val emptyTv = TextView(this).apply {
+                text = "Chưa gán phím nào. Bấm '+ Học phím mới trên Remote' hoặc 'Khôi phục mặc định'."
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 13f
+                setPadding(12, 16, 12, 16)
+            }
+            container.addView(emptyTv)
+            return
+        }
+
+        for (m in mappings) {
+            val card = inflater.inflate(R.layout.item_voice_toggle, container, false)
+            val keyTitle = RemoteKeyManager.getFriendlyKeyLabel(m.token)
+            val appName = RemoteKeyManager.getFriendlyTargetLabel(this, m.target)
+            val iconPkg = if (m.target.startsWith("ACTION:")) "com.android.tv.settings" else m.target
+            val subText = "Mở: $appName  •  ${m.target}"
+
+            bindToggleCard(
+                card = card,
+                title = keyTitle,
+                subtitle = subText,
+                iconPackage = iconPkg,
+                isEnabled = true,
+                mutedOverrideText = "ĐỔI / XÓA"
+            ) {
+                showKeyMappingActionDialog(m)
+            }
+            container.addView(card)
+        }
+    }
+
+    private fun showKeyMappingActionDialog(mapping: RemoteKeyMapping) {
+        val keyTitle = RemoteKeyManager.getFriendlyKeyLabel(mapping.token)
+        val appName = RemoteKeyManager.getFriendlyTargetLabel(this, mapping.target)
+        val options = arrayOf(
+            "Đổi ứng dụng cho phím này",
+            "Mở thử \"$appName\"",
+            "Xóa gán phím này"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("$keyTitle → $appName")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showAppPickerForKey(mapping.token, null)
+                    1 -> {
+                        if (!RemoteKeyManager.launchMapping(this, mapping)) {
+                            toast("Không mở được $appName (ứng dụng có thể chưa cài trên Box)")
+                        }
+                    }
+                    2 -> {
+                        uiScope.launch {
+                            withContext(Dispatchers.IO) { RemoteKeyManager.removeMapping(this@MainActivity, mapping.token) }
+                            toast("Đã xóa phím ${mapping.token}")
+                            refreshKeysPanel()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun showAppPickerForKey(token: String, learnedDetail: String?) {
+        val keyLabel = RemoteKeyManager.getFriendlyKeyLabel(token)
+        val title = if (!learnedDetail.isNullOrBlank()) {
+            "Gán phím: $keyLabel ($learnedDetail)"
+        } else {
+            "Chọn ứng dụng cho: $keyLabel"
+        }
+
+        uiScope.launch {
+            val apps = RemoteKeyManager.getLaunchableAppOptions(this@MainActivity)
+            if (apps.isEmpty()) {
+                toast("Không tìm thấy ứng dụng nào trên thiết bị")
+                return@launch
+            }
+            val labels = apps.map { opt ->
+                if (opt.target == RemoteKeyManager.ACTION_SETTINGS_TARGET) {
+                    opt.label
+                } else {
+                    "${opt.label}  (${opt.target})"
+                }
+            }.toTypedArray()
+
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(title)
+                .setItems(labels) { _, which ->
+                    val chosen = apps[which]
+                    uiScope.launch {
+                        withContext(Dispatchers.IO) {
+                            val comp = chosen.component.ifBlank {
+                                RemoteKeyManager.resolveLaunchComponent(this@MainActivity, chosen.target)
+                            }
+                            RemoteKeyManager.upsertMapping(this@MainActivity, token, chosen.target, comp)
+                        }
+                        toast("Đã gán $keyLabel → ${chosen.label} (áp dụng ngay!)")
+                        refreshKeysPanel()
+                    }
+                }
+                .setNegativeButton("Hủy", null)
+                .show()
+        }
+    }
+
+    private fun startKeyLearningFlow() {
+        stopKeyLearning()
+
+        val daemonAlive = RemoteKeyManager.getDaemonStatus(this).isAlive
+        RemoteKeyManager.startLearnWindow(this, 15)
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val token = intent?.getStringExtra("key_token")?.trim().orEmpty()
+                if (token.isEmpty()) return
+                val code = intent?.getIntExtra("key_code", 0) ?: 0
+                val scanHex = intent?.getStringExtra("scan_hex")?.trim().orEmpty()
+                val detail = buildString {
+                    if (code > 0) append("code $code")
+                    if (scanHex.isNotEmpty()) {
+                        if (isNotEmpty()) append(", ")
+                        append("scan $scanHex")
+                    }
+                }
+                stopKeyLearning()
+                showAppPickerForKey(token, detail)
+            }
+        }
+        keyLearnedReceiver = receiver
+        val filter = IntentFilter(RemoteKeyManager.ACTION_KEY_LEARNED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(receiver, filter)
+        }
+        learnReceiverRegistered = true
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Đang chờ bấm phím trên Remote...")
+            .setMessage(
+                "Hãy bấm 1 nút bất kỳ trên Remote bạn muốn gán mở app " +
+                    "(ví dụ: nút Đỏ, Xanh, Vàng, F16..F19, TV2, Tape, Menu...).\n\n" +
+                    "Bấm nút BACK để hủy. (Còn 15 giây)"
+            )
+            .setNegativeButton("Hủy") { _, _ -> stopKeyLearning() }
+            .setOnCancelListener { stopKeyLearning() }
+            .create()
+
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                stopKeyLearning()
+                return@setOnKeyListener true
+            }
+            if (!daemonAlive) {
+                val fallbackToken = RemoteKeyManager.keyEventToToken(event)
+                if (fallbackToken != null) {
+                    stopKeyLearning()
+                    showAppPickerForKey(fallbackToken, "scan ${event.scanCode}")
+                    return@setOnKeyListener true
+                }
+            }
+            false
+        }
+
+        learnDialog = dialog
+        dialog.show()
+
+        learnCountdownJob = uiScope.launch {
+            for (sec in 14 downTo 1) {
+                delay(1000L)
+                if (learnDialog?.isShowing != true) return@launch
+                learnDialog?.setMessage(
+                    "Hãy bấm 1 nút bất kỳ trên Remote bạn muốn gán mở app " +
+                        "(ví dụ: nút Đỏ, Xanh, Vàng, F16..F19, TV2, Tape, Menu...).\n\n" +
+                        "Bấm nút BACK để hủy. (Còn $sec giây)"
+                )
+            }
+            delay(1000L)
+            if (learnDialog?.isShowing == true) {
+                stopKeyLearning()
+                toast("Hết thời gian chờ bấm phím Remote")
+            }
+        }
+    }
+
+    private fun stopKeyLearning() {
+        learnCountdownJob?.cancel()
+        learnCountdownJob = null
+        RemoteKeyManager.stopLearnWindow(this)
+        if (learnReceiverRegistered && keyLearnedReceiver != null) {
+            try {
+                unregisterReceiver(keyLearnedReceiver)
+            } catch (_: Exception) {
+            }
+        }
+        learnReceiverRegistered = false
+        keyLearnedReceiver = null
+        try {
+            learnDialog?.dismiss()
+        } catch (_: Exception) {
+        }
+        learnDialog = null
+    }
+
     private fun setupUtilityButtons() {
         b.btnToolPingGithub.setOnClickListener {
             b.tvToolLog.text = "Đang kiểm tra kết nối tới máy chủ GitHub..."
@@ -714,12 +1042,14 @@ class MainActivity : Activity() {
         b.btnTabStore.isSelected = index == 0
         b.btnTabInstalled.isSelected = index == 1
         b.btnTabVoice.isSelected = index == 2
-        b.btnTabTools.isSelected = index == 3
+        b.btnTabKeys.isSelected = index == 3
+        b.btnTabTools.isSelected = index == 4
 
         b.panelStore.visibility = if (index == 0) View.VISIBLE else View.GONE
         b.panelInstalled.visibility = if (index == 1) View.VISIBLE else View.GONE
         b.panelVoice.visibility = if (index == 2) View.VISIBLE else View.GONE
-        b.panelTools.visibility = if (index == 3) View.VISIBLE else View.GONE
+        b.panelKeys.visibility = if (index == 3) View.VISIBLE else View.GONE
+        b.panelTools.visibility = if (index == 4) View.VISIBLE else View.GONE
         b.btnUpdateAll.visibility = if (index == 0) View.VISIBLE else View.GONE
     }
 

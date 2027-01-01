@@ -34,11 +34,11 @@
     {
       "name": "NTaudio Update (Tự cập nhật)",
       "packageName": "com.ntaudio.updater",
-      "versionCode": 8,
-      "versionName": "1.3.0",
-      "description": "Cập nhật tự động + Cầu nối Katniss gọi kênh TVPlus & dùng nút Voice tìm bài trong NT Karaoke",
+      "versionCode": 9,
+      "versionName": "1.4.0",
+      "description": "Cập nhật tự động + Cầu nối giọng nói Katniss + Tắt tiếng Katniss & Gán phím Remote tùy chỉnh",
       "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/rom_integration/NTaudioUpdate.apk",
-      "sha256": "dd8b2ec1f68e5d6733d5737eb057f47a4f12969fb6742bdec06cd12bde44eccf",
+      "sha256": "5732fd81c733530283d26bf00c949c9fb1bf7c505f00aca5be37c6520ac3b4bc",
       "autoInstall": true
     }
   ]

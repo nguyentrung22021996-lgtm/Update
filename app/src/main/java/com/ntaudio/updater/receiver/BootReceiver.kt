@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.ntaudio.updater.AppConfig
+import com.ntaudio.updater.remote.RemoteKeyManager
 import com.ntaudio.updater.voice.KatnissVoiceService
 import com.ntaudio.updater.voice.VoiceAutoEnabler
 import com.ntaudio.updater.voice.VoiceConfigRepository
@@ -27,6 +28,9 @@ class BootReceiver : BroadcastReceiver() {
         val appCtx = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                if (action != Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+                    RemoteKeyManager.syncConfigToDaemon(appCtx)
+                }
                 if (AppConfig.isVoiceBridgeEnabled(appCtx)) {
                     val isPackageReplace = action == Intent.ACTION_MY_PACKAGE_REPLACED
                     if (isPackageReplace) {
