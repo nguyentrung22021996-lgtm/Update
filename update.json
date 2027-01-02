@@ -34,11 +34,11 @@
     {
       "name": "NTaudio Update (Tự cập nhật)",
       "packageName": "com.ntaudio.updater",
-      "versionCode": 10,
-      "versionName": "1.5.0",
-      "description": "Cập nhật tự động + Giọng nói Katniss + Phím tắt Remote + Tăng Gain Bluetooth/AUX (Limiter) & Bật/Tắt ADB 1 chạm",
+      "versionCode": 11,
+      "versionName": "1.5.1",
+      "description": "Cập nhật tự động + Giọng nói Katniss + Phím tắt Remote + Tăng Gain Bluetooth/AUX (Stereo Limiter) & Bật/Tắt ADB 1 chạm",
       "apkUrl": "https://raw.githubusercontent.com/nguyentrung22021996-lgtm/Update/main/rom_integration/NTaudioUpdate.apk",
-      "sha256": "31ab806c8605e6c216e323e515a5e5b4878982c2360ba9759aefbd23a2b88ab0",
+      "sha256": "d73d65a047e325da533acb52a454a52e44ffeb64289960365f673d3bf0c95c4e",
       "autoInstall": true
     }
   ]

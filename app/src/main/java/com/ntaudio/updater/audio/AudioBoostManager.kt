@@ -135,7 +135,7 @@ object AudioBoostManager {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         val cfg = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-            1,     // channelCount (AllChannels áp dụng đều cả L/R)
+            2,     // channelCount = 2 (Stereo Left + Right, áp dụng đều cả 2 loa)
             false, 0, // preEq
             false, 0, // mbc
             false, 0, // postEq
