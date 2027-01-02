@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.ntaudio.updater.AppConfig
+import com.ntaudio.updater.audio.AudioBoostManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +64,7 @@ class KatnissVoiceService : AccessibilityService() {
         super.onServiceConnected()
         isServiceConnected = true
         seedCurrentForegroundApp()
+        AudioBoostManager.apply(applicationContext)
         serviceScope.launch {
             try {
                 VoiceConfigRepository.syncFromGithub(applicationContext)

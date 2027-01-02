@@ -5,11 +5,13 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
 import com.ntaudio.updater.BuildConfig
+import com.ntaudio.updater.audio.AudioBoostManager
 import com.ntaudio.updater.receiver.AdminReceiver
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -103,6 +105,7 @@ object SystemToolsHelper {
             appendLine("• Bộ nhớ trong trống: ${formatBytes(metrics.storageFreeBytes)} / ${formatBytes(metrics.storageTotalBytes)}")
             appendLine("• Bộ nhớ đệm APK tạm: ${formatBytes(metrics.cacheBytes)}")
             appendLine("• Chế độ cài đặt: ${metrics.privilegeMode.label}")
+            appendLine("• Tăng Gain Bluetooth / Hệ thống: ${AudioBoostManager.activeEngineName}")
             append("• Phiên bản NTaudio Update: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})")
         }
     }
@@ -126,6 +129,38 @@ object SystemToolsHelper {
             true
         } catch (_: Exception) {
             openAndroidSettings(context)
+        }
+    }
+
+    fun isAdbEnabled(context: Context): Boolean {
+        return try {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun setAdbEnabled(context: Context, enabled: Boolean): Pair<Boolean, String> {
+        val hasPerm = context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!hasPerm) {
+            return false to "Cần quyền hệ thống WRITE_SECURE_SETTINGS (chèn app vào priv-app) để bật/tắt ADB không cần mật khẩu."
+        }
+        return try {
+            Settings.Global.putInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
+            Settings.Global.putInt(
+                context.contentResolver,
+                Settings.Global.ADB_ENABLED,
+                if (enabled) 1 else 0
+            )
+            val ip = getLocalIpAddress()
+            if (enabled) {
+                true to "Đã BẬT ADB thành công (USB & Wi-Fi $ip:5555) — không cần nhập mật khẩu!"
+            } else {
+                true to "Đã TẮT ADB thành công."
+            }
+        } catch (e: Exception) {
+            false to "Không thể đổi trạng thái ADB: ${e.message}"
         }
     }
 

@@ -19,6 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.SimpleItemAnimator
+import com.ntaudio.updater.audio.AudioBoostManager
 import com.ntaudio.updater.core.ApkDownloader
 import com.ntaudio.updater.core.AppInventoryHelper
 import com.ntaudio.updater.core.GithubRepository
@@ -102,6 +103,7 @@ class MainActivity : Activity() {
 
         uiScope.launch(Dispatchers.IO) {
             RemoteKeyManager.syncConfigToDaemon(this@MainActivity)
+            AudioBoostManager.apply(applicationContext)
             ApkDownloader.getApkCacheDir(this@MainActivity).listFiles()
                 ?.filter { it.name.endsWith(".part") }
                 ?.forEach { it.delete() }
@@ -974,6 +976,16 @@ class MainActivity : Activity() {
     }
 
     private fun setupUtilityButtons() {
+        b.btnToolAudioBoost.setOnClickListener { showAudioBoostPickerDialog() }
+
+        b.btnToolAdbToggle.setOnClickListener {
+            val next = !SystemToolsHelper.isAdbEnabled(this)
+            val (_, msg) = SystemToolsHelper.setAdbEnabled(this, next)
+            b.tvToolLog.text = msg
+            toast(msg)
+            refreshToolsPanel()
+        }
+
         b.btnToolPingGithub.setOnClickListener {
             b.tvToolLog.text = "Đang kiểm tra kết nối tới máy chủ GitHub..."
             uiScope.launch {
@@ -1067,9 +1079,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showAudioBoostPickerDialog() {
+        val current = AudioBoostManager.getGainDb(this)
+        val presets = AudioBoostManager.PRESET_DB_VALUES
+        val labels = presets.map { db ->
+            val mark = if (db == current) "✔ " else "   "
+            "$mark${AudioBoostManager.getGainLabel(db)}"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Tăng Gain Bluetooth & Hệ thống (Limiter chống rè)")
+            .setItems(labels) { _, which ->
+                val chosen = presets[which]
+                val (_, msg) = AudioBoostManager.setGainDb(applicationContext, chosen)
+                b.tvToolLog.text = msg
+                toast(msg)
+                refreshToolsPanel()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
     private fun refreshToolsPanel() {
         uiScope.launch {
             val metrics = withContext(Dispatchers.IO) { SystemToolsHelper.collectMetrics(this@MainActivity) }
+            val gainDb = AudioBoostManager.getGainDb(this@MainActivity)
+            val adbOn = SystemToolsHelper.isAdbEnabled(this@MainActivity)
+
+            b.btnToolAudioBoost.text = "Gain Bluetooth / AUX: ${AudioBoostManager.getGainLabel(gainDb)}"
+            b.btnToolAdbToggle.text = if (adbOn) {
+                "ADB (USB/Wi-Fi): ĐANG BẬT (bấm để Tắt)"
+            } else {
+                "ADB (không cần mật khẩu): ĐANG TẮT (bấm Bật)"
+            }
+
             b.tvDeviceDiagnostics.text = SystemToolsHelper.formatDiagnosticsReport(metrics)
             b.tvAdbHint.text = if (metrics.privilegeMode == InstallPrivilegeMode.STANDARD_PROMPT) {
                 "Mẹo kích hoạt cài ngầm 100% không cần Root (chạy qua ADB trước khi đăng nhập Google):\n" +
